@@ -148,6 +148,9 @@ chrome.tabs.onMoved.addListener(async (tabId) => {
 
 	if (!tab?.url) return;
 
+	// Our own tabs.group call moved this tab; regrouping it would loop.
+	if (tabGroupsService.wasJustGrouped(tabId)) return;
+
 	// Skip if tab is in split view (Chrome 140+)
 	if (tabGroupsService.isTabInSplitView(tab)) {
 		console.log('[Tab Automator] Skipping tab move - tab is in split view:', tabId);

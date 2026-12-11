@@ -8,6 +8,9 @@ const mockChrome = {
 		group: vi.fn(),
 		get: vi.fn(),
 	},
+	windows: {
+		get: vi.fn(),
+	},
 	tabGroups: {
 		get: vi.fn(),
 		query: vi.fn(),
@@ -60,6 +63,7 @@ describe('TabGroupsService', () => {
 	beforeEach(() => {
 		service = new TabGroupsService();
 		vi.clearAllMocks();
+		mockChrome.windows.get.mockResolvedValue({ id: 1, type: 'normal' });
 	});
 
 	describe('ungroupTab', () => {
@@ -105,6 +109,7 @@ describe('TabGroupsService', () => {
 		it('should ungroup tab if rule has no group but tab is in a Tabee group', async () => {
 			const tab = {
 				id: 1,
+				windowId: 1,
 				groupId: 5,
 				url: 'https://example.com',
 			} as chrome.tabs.Tab;
@@ -196,180 +201,196 @@ describe('TabGroupsService', () => {
 			expect(ungroupSpy).toHaveBeenCalledWith(rule, tab);
 		});
 
-		it('should query for existing groups and create new one if none exist', async () => {
-			const tab = {
-				id: 1,
-				windowId: 1,
-				url: 'https://github.com',
-			} as chrome.tabs.Tab;
-			const rule = {
-				id: 'rule1',
-				name: 'GitHub',
-				detection: 'CONTAINS',
-				url_fragment: 'github.com',
-				tab: {
-					title: 'GitHub',
-					icon: null,
-					muted: false,
-					pinned: false,
-					protected: false,
-					unique: false,
-					title_matcher: null,
-					url_matcher: null,
-					group_id: 'group1',
-				},
-				is_enabled: true,
-			};
-			const tabModifier = (await _getStorageAsync())!;
-
-			// Mock chrome.tabs.get to return tab without splitViewId (not in split view)
-			mockChrome.tabs.get.mockResolvedValue(tab);
-			// Mock query to return no groups
-			mockChrome.tabGroups.query.mockImplementation((_queryInfo: any, callback: any) => {
-				callback([]);
-			});
-			mockChrome.tabs.group.mockImplementation((_options: any, callback: any) => {
-				callback(10);
-			});
-			mockChrome.tabGroups.update.mockImplementation(
-				(_groupId: any, _props: any, callback: any) => {
-					if (callback) callback();
-				}
-			);
-
-			await service.applyGroupRuleToTab(rule, tab, tabModifier);
-
-			// Wait for async operations
-			await new Promise((resolve) => setTimeout(resolve, 50));
-
-			expect(mockChrome.tabGroups.query).toHaveBeenCalledWith(
-				{
-					title: 'GitHub',
-					color: 'blue',
-					windowId: 1,
-				},
-				expect.any(Function)
-			);
-			expect(mockChrome.tabs.group).toHaveBeenCalledWith({ tabIds: [1] }, expect.any(Function));
+		const githubRule = () => ({
+			id: 'rule1',
+			name: 'GitHub',
+			detection: 'CONTAINS',
+			url_fragment: 'github.com',
+			tab: {
+				title: 'GitHub',
+				icon: null,
+				muted: false,
+				pinned: false,
+				protected: false,
+				unique: false,
+				title_matcher: null,
+				url_matcher: null,
+				group_id: 'group1',
+			},
+			is_enabled: true,
 		});
 
-		it('should add tab to existing group if one exists', async () => {
-			const tab = {
-				id: 1,
-				windowId: 1,
-				url: 'https://github.com',
-			} as chrome.tabs.Tab;
-			const rule = {
-				id: 'rule1',
-				name: 'GitHub',
-				detection: 'CONTAINS',
-				url_fragment: 'github.com',
-				tab: {
-					title: 'GitHub',
-					icon: null,
-					muted: false,
-					pinned: false,
-					protected: false,
-					unique: false,
-					title_matcher: null,
-					url_matcher: null,
-					group_id: 'group1',
-				},
-				is_enabled: true,
-			};
-			const tabModifier = (await _getStorageAsync())!;
+		const githubTab = (extra: Partial<chrome.tabs.Tab> = {}) =>
+			({ id: 1, windowId: 1, groupId: -1, url: 'https://github.com', ...extra }) as chrome.tabs.Tab;
 
-			const existingGroup = {
-				id: 5,
+		const setup = (tab: chrome.tabs.Tab, groups: any[], groupResult: any = 10) => {
+			mockChrome.tabs.get.mockResolvedValue(tab);
+			mockChrome.tabGroups.query.mockResolvedValue(groups);
+			if (groupResult instanceof Error) mockChrome.tabs.group.mockRejectedValue(groupResult);
+			else mockChrome.tabs.group.mockResolvedValue(groupResult);
+			mockChrome.tabGroups.update.mockResolvedValue({});
+		};
+
+		it('creates a new group in the tab own window (explicit windowId)', async () => {
+			const tab = githubTab({ windowId: 7 });
+			mockChrome.windows.get.mockResolvedValue({ id: 7, type: 'normal' });
+			setup(tab, []);
+
+			await service.applyGroupRuleToTab(githubRule(), tab, (await _getStorageAsync())!);
+
+			expect(mockChrome.tabGroups.query).toHaveBeenCalledWith({
 				title: 'GitHub',
 				color: 'blue',
-			};
-
-			// Mock chrome.tabs.get to return tab without splitViewId (not in split view)
-			mockChrome.tabs.get.mockResolvedValue(tab);
-			// Mock query to return one group
-			mockChrome.tabGroups.query.mockImplementation((_queryInfo: any, callback: any) => {
-				callback([existingGroup]);
+				windowId: 7,
 			});
-			mockChrome.tabs.group.mockImplementation((_options: any, callback: any) => {
-				callback(5);
+			expect(mockChrome.tabs.group).toHaveBeenCalledWith({
+				tabIds: [1],
+				createProperties: { windowId: 7 },
 			});
-			mockChrome.tabGroups.update.mockImplementation(
-				(_groupId: any, _props: any, callback: any) => {
-					if (callback) callback();
-				}
-			);
-
-			await service.applyGroupRuleToTab(rule, tab, tabModifier);
-
-			// Wait for async operations
-			await new Promise((resolve) => setTimeout(resolve, 50));
-
-			expect(mockChrome.tabs.group).toHaveBeenCalledWith(
-				{ groupId: 5, tabIds: [1] },
-				expect.any(Function)
-			);
+			expect(mockChrome.tabGroups.update).toHaveBeenCalledWith(10, {
+				title: 'GitHub',
+				color: 'blue',
+				collapsed: false,
+			});
 		});
 
-		it('should add tab to first group when multiple duplicate groups exist', async () => {
-			const tab = {
-				id: 1,
-				windowId: 1,
-				url: 'https://github.com',
-			} as chrome.tabs.Tab;
-			const rule = {
-				id: 'rule1',
-				name: 'GitHub',
-				detection: 'CONTAINS',
-				url_fragment: 'github.com',
-				tab: {
-					title: 'GitHub',
-					icon: null,
-					muted: false,
-					pinned: false,
-					protected: false,
-					unique: false,
-					title_matcher: null,
-					url_matcher: null,
-					group_id: 'group1',
-				},
-				is_enabled: true,
-			};
-			const tabModifier = (await _getStorageAsync())!;
+		it('adds the tab to an existing group', async () => {
+			const tab = githubTab();
+			setup(tab, [{ id: 5, windowId: 1, title: 'GitHub', color: 'blue' }], 5);
 
-			const duplicateGroups = [
-				{ id: 5, title: 'GitHub', color: 'blue' },
-				{ id: 6, title: 'GitHub', color: 'blue' },
-				{ id: 7, title: 'GitHub', color: 'blue' },
-			];
+			await service.applyGroupRuleToTab(githubRule(), tab, (await _getStorageAsync())!);
 
-			// Mock chrome.tabs.get to return tab without splitViewId (not in split view)
-			mockChrome.tabs.get.mockResolvedValue(tab);
-			// Mock query to return multiple groups (bug scenario)
-			mockChrome.tabGroups.query.mockImplementation((_queryInfo: any, callback: any) => {
-				callback(duplicateGroups);
-			});
-			mockChrome.tabs.group.mockImplementation((_options: any, callback: any) => {
-				callback(5);
-			});
-			mockChrome.tabGroups.update.mockImplementation(
-				(_groupId: any, _props: any, callback: any) => {
-					if (callback) callback();
-				}
+			expect(mockChrome.tabs.group).toHaveBeenCalledWith({ groupId: 5, tabIds: [1] });
+		});
+
+		it('uses the first group when duplicate groups exist', async () => {
+			const tab = githubTab();
+			setup(
+				tab,
+				[
+					{ id: 5, windowId: 1, title: 'GitHub', color: 'blue' },
+					{ id: 6, windowId: 1, title: 'GitHub', color: 'blue' },
+				],
+				5
 			);
 
-			await service.applyGroupRuleToTab(rule, tab, tabModifier);
+			await service.applyGroupRuleToTab(githubRule(), tab, (await _getStorageAsync())!);
 
-			// Wait for async operations
-			await new Promise((resolve) => setTimeout(resolve, 50));
+			expect(mockChrome.tabs.group).toHaveBeenCalledTimes(1);
+			expect(mockChrome.tabs.group).toHaveBeenCalledWith({ groupId: 5, tabIds: [1] });
+		});
 
-			// Should use the first group (id: 5) instead of creating a new one
-			expect(mockChrome.tabs.group).toHaveBeenCalledWith(
-				{ groupId: 5, tabIds: [1] },
-				expect.any(Function)
+		it('does nothing when the tab is already in the right group', async () => {
+			const tab = githubTab({ groupId: 5 });
+			setup(tab, [{ id: 5, windowId: 1, title: 'GitHub', color: 'blue' }], 5);
+
+			await service.applyGroupRuleToTab(githubRule(), tab, (await _getStorageAsync())!);
+
+			expect(mockChrome.tabs.group).not.toHaveBeenCalled();
+			expect(mockChrome.tabGroups.update).not.toHaveBeenCalled();
+		});
+
+		it.each(['app', 'popup', 'devtools', 'panel'])(
+			'leaves tabs in %s windows alone',
+			async (type) => {
+				const tab = githubTab();
+				mockChrome.windows.get.mockResolvedValue({ id: 1, type });
+				setup(tab, []);
+
+				await service.applyGroupRuleToTab(githubRule(), tab, (await _getStorageAsync())!);
+
+				expect(mockChrome.tabs.group).not.toHaveBeenCalled();
+			}
+		);
+
+		it('leaves pinned tabs alone', async () => {
+			const tab = githubTab({ pinned: true });
+			setup(tab, []);
+
+			await service.applyGroupRuleToTab(githubRule(), tab, (await _getStorageAsync())!);
+
+			expect(mockChrome.tabs.group).not.toHaveBeenCalled();
+		});
+
+		it('stops when the tab has closed', async () => {
+			const tab = githubTab();
+			setup(tab, []);
+			mockChrome.tabs.get.mockRejectedValue(new Error('No tab with id: 1'));
+
+			await service.applyGroupRuleToTab(githubRule(), tab, (await _getStorageAsync())!);
+
+			expect(mockChrome.tabs.group).not.toHaveBeenCalled();
+		});
+
+		it('does not group when the tab changed windows mid-way', async () => {
+			const tab = githubTab();
+			setup(tab, []);
+			mockChrome.tabs.get
+				.mockResolvedValueOnce(tab)
+				.mockResolvedValueOnce(githubTab({ windowId: 2 }));
+			mockChrome.windows.get.mockImplementation((id: number) =>
+				Promise.resolve({ id, type: 'normal' })
 			);
-			// Should NOT create a new group
-			expect(mockChrome.tabs.group).not.toHaveBeenCalledWith({ tabIds: [1] }, expect.any(Function));
+
+			await service.applyGroupRuleToTab(githubRule(), tab, (await _getStorageAsync())!);
+
+			expect(mockChrome.tabs.group).not.toHaveBeenCalled();
+		});
+
+		it('does not retry a permanent error', async () => {
+			const tab = githubTab();
+			setup(tab, [], new Error('Grouping is not supported by tabs in this window.'));
+
+			await service.applyGroupRuleToTab(githubRule(), tab, (await _getStorageAsync())!);
+
+			expect(mockChrome.tabs.group).toHaveBeenCalledTimes(1);
+		});
+
+		it('retries the drag error a bounded number of times', async () => {
+			vi.useFakeTimers();
+			try {
+				const tab = githubTab();
+				setup(tab, [], new Error('Tabs cannot be edited right now (user may be dragging a tab).'));
+
+				const done = service.applyGroupRuleToTab(githubRule(), tab, (await _getStorageAsync())!);
+				await vi.runAllTimersAsync();
+				await done;
+
+				expect(mockChrome.tabs.group).toHaveBeenCalledTimes(5);
+			} finally {
+				vi.useRealTimers();
+			}
+		});
+
+		it('remembers its own move so onMoved can ignore the echo', async () => {
+			const tab = githubTab();
+			setup(tab, []);
+
+			expect(service.wasJustGrouped(1)).toBe(false);
+			await service.applyGroupRuleToTab(githubRule(), tab, (await _getStorageAsync())!);
+			expect(service.wasJustGrouped(1)).toBe(true);
+		});
+
+		it('runs grouping calls one at a time', async () => {
+			let active = 0;
+			let maxActive = 0;
+			const tab = githubTab();
+			setup(tab, []);
+			mockChrome.tabs.group.mockImplementation(async () => {
+				active++;
+				maxActive = Math.max(maxActive, active);
+				await new Promise((r) => setTimeout(r, 5));
+				active--;
+				return 10;
+			});
+			const settings = (await _getStorageAsync())!;
+
+			await Promise.all([
+				service.applyGroupRuleToTab(githubRule(), tab, settings),
+				service.applyGroupRuleToTab(githubRule(), githubTab({ id: 2 }), settings),
+			]);
+
+			expect(maxActive).toBe(1);
 		});
 	});
 

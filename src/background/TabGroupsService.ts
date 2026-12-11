@@ -1,14 +1,28 @@
 import { Group, Rule, TabModifierSettings } from '../common/types';
 import { _getStorageAsync } from '../common/storage';
 
+// Retry only the transient "user may be dragging a tab" error, a few times with backoff.
+const MAX_GROUP_ATTEMPTS = 5;
+const RETRY_BASE_MS = 200;
+// How long a tab we just grouped ignores tabs.onMoved (our own move echoing back).
+const SELF_MOVE_QUIET_MS = 1500;
+
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+export function isTransientTabEditError(error: unknown): boolean {
+	const message = error instanceof Error ? error.message : String(error ?? '');
+	return /cannot be edited right now|dragging/i.test(message);
+}
+
 /**
  * Service responsible for managing tab groups
  * Single Responsibility: Handle all tab grouping operations
  */
 export class TabGroupsService {
-	private handleTabGroupsMaxRetries = 600;
-	private createAndSetupGroupMaxRetries = 600;
-	private updateTabGroupMaxRetries = 600;
+	// All grouping runs one call at a time, so two tabs loading together can't both create a group
+	// and the browser never sees overlapping tabs.group calls from us.
+	private queue: Promise<unknown> = Promise.resolve();
+	private recentlyGrouped: Map<number, number> = new Map();
 
 	// Track tabs that are known to be in split view
 	// This provides an extra layer of protection since Chrome can crash
@@ -91,9 +105,9 @@ export class TabGroupsService {
 				const tmGroup = tabModifier.groups.find((g) => g.title === group.title);
 				if (tmGroup) {
 					// Re-check split view status before ungrouping
-					const currentTab = await chrome.tabs.get(tab.id);
-					if (this.isTabInSplitView(currentTab)) {
-						console.log('[Tab Automator] Tab entered split view, skipping ungroup:', tab.id);
+					const currentTab = await this.getGroupableTab(tab.id);
+					if (!currentTab) {
+						console.log('[Tab Automator] Tab not ungroupable right now, skipping:', tab.id);
 						return;
 					}
 					await chrome.tabs.ungroup(tab.id);
@@ -130,170 +144,115 @@ export class TabGroupsService {
 
 		if (!tmGroup) return;
 
-		const tabGroupsQueryInfo = {
-			title: tmGroup.title,
-			color: tmGroup.color as chrome.tabGroups.ColorEnum,
-			windowId: tab.windowId,
-		};
+		const tabId = tab.id;
+		const run = this.queue.then(() => this.groupTab(tabId, tmGroup));
+		this.queue = run.catch(() => undefined);
 
-		chrome.tabGroups.query(tabGroupsQueryInfo, (groups: chrome.tabGroups.TabGroup[]) =>
-			this.handleTabGroups(groups, tab, tmGroup)
-		);
+		await run;
 	}
 
 	/**
-	 * Handle tab groups - create or add to existing
+	 * True for a short while after this service moved a tab into a group. tabs.group moves the tab,
+	 * which fires tabs.onMoved; the onMoved handler uses this to ignore its own echo instead of
+	 * grouping the same tab again (and again).
 	 */
-	private async handleTabGroups(
-		groups: chrome.tabGroups.TabGroup[],
-		tab: chrome.tabs.Tab,
-		tmGroup: Group
-	): Promise<void> {
-		if (!tab.id) return;
+	wasJustGrouped(tabId: number): boolean {
+		const at = this.recentlyGrouped.get(tabId);
+		if (at === undefined) return false;
+		if (Date.now() - at > SELF_MOVE_QUIET_MS) {
+			this.recentlyGrouped.delete(tabId);
+			return false;
+		}
+		return true;
+	}
 
-		// Double-check split view status (tab state could have changed)
-		if (this.isTabInSplitView(tab)) {
-			console.log('[Tab Automator] Skipping handleTabGroups for tab in split view:', tab.id);
-			return;
+	/**
+	 * Re-reads the tab and its window and returns the tab only when it is safe to group:
+	 * still open, not pinned, not in split view, and in a normal browser window (not a popup,
+	 * installed web app / PWA window, devtools, or anything else).
+	 */
+	private async getGroupableTab(tabId: number): Promise<chrome.tabs.Tab | null> {
+		let tab: chrome.tabs.Tab;
+		try {
+			tab = await chrome.tabs.get(tabId);
+		} catch {
+			return null; // closed
 		}
 
-		if (groups.length === 0) {
-			await this.createAndSetupGroup([tab.id], tmGroup);
-		} else {
+		if (!tab || this.isTabInSplitView(tab)) return null;
+		if (tab.pinned) return null;
+		if (tab.windowId === undefined || tab.windowId < 0) return null;
+
+		try {
+			const win = await chrome.windows.get(tab.windowId);
+			if (win.type !== 'normal') return null;
+		} catch {
+			return null; // window is closing
+		}
+
+		return tab;
+	}
+
+	/**
+	 * Puts one tab into the rule's group in the tab's OWN window. Runs one at a time (see queue).
+	 *
+	 * - The new-group call always names the tab's window. Without it Chrome/Edge use the "current"
+	 *   (last focused) window, which moves the tab across windows when the user has just switched
+	 *   windows, possibly into an app window.
+	 * - A tab already in the right group is left alone, so a move never triggers another move.
+	 * - Only the "user may be dragging a tab" error is retried, a few times with backoff.
+	 *   Anything else stops: no retry loops against an error that won't go away.
+	 */
+	private async groupTab(tabId: number, tmGroup: Group): Promise<void> {
+		for (let attempt = 1; attempt <= MAX_GROUP_ATTEMPTS; attempt++) {
+			const tab = await this.getGroupableTab(tabId);
+			if (!tab) return;
+			const windowId = tab.windowId;
+
+			let groups: chrome.tabGroups.TabGroup[];
+			try {
+				groups = await chrome.tabGroups.query({
+					title: tmGroup.title,
+					color: tmGroup.color as chrome.tabGroups.ColorEnum,
+					windowId,
+				});
+			} catch (error) {
+				console.log('[Tab Automator] Could not look up tab groups:', error);
+				return;
+			}
+
 			// If one or more groups exist, use the first one
 			// This prevents duplicate groups from accumulating
-			const group = groups[0];
-			const tabId = tab.id;
+			const existing = groups.find((g) => g.windowId === undefined || g.windowId === windowId);
 
-			const execute = async () => {
-				// Quick check using tracking set (fastest)
-				if (this.isTabIdInSplitView(tabId)) {
-					console.log('[Tab Automator] Tab in split view (tracked), aborting group:', tabId);
-					this.handleTabGroupsMaxRetries = 600;
-					return;
-				}
+			if (existing && tab.groupId === existing.id) return; // already where it belongs
 
-				// Re-fetch tab to check current split view status before each retry
-				try {
-					const currentTab = await chrome.tabs.get(tabId);
-					if (this.isTabInSplitView(currentTab)) {
-						console.log('[Tab Automator] Tab entered split view, aborting group operation:', tabId);
-						this.handleTabGroupsMaxRetries = 600; // Reset retries
-						return;
-					}
-				} catch {
-					// Tab may have been closed, abort
-					this.handleTabGroupsMaxRetries = 600;
-					return;
-				}
+			// The tab may have moved while we looked; never group across windows.
+			const again = await this.getGroupableTab(tabId);
+			if (!again || again.windowId !== windowId) return;
 
-				// Final check before the actual API call
-				if (this.isTabIdInSplitView(tabId)) {
-					console.log('[Tab Automator] Tab entered split view just before group call:', tabId);
-					this.handleTabGroupsMaxRetries = 600;
-					return;
-				}
-
-				chrome.tabs.group({ groupId: group.id, tabIds: [tabId] }, (groupId: number) => {
-					if (chrome.runtime.lastError) {
-						const errorMsg = chrome.runtime.lastError.message || '';
-						// Check if error is split view related
-						if (
-							errorMsg.includes('split') ||
-							errorMsg.includes('Cannot group') ||
-							this.isTabIdInSplitView(tabId)
-						) {
-							console.log('[Tab Automator] Split view error detected, stopping retries:', errorMsg);
-							this.handleTabGroupsMaxRetries = 600;
-							return;
-						}
-						if (this.handleTabGroupsMaxRetries > 0) {
-							setTimeout(() => execute(), 100);
-							this.handleTabGroupsMaxRetries--;
-							return;
-						}
-					}
-					this.handleTabGroupsMaxRetries = 600;
-					this.updateTabGroup(groupId, tmGroup);
-				});
-			};
-
-			execute();
-		}
-	}
-
-	/**
-	 * Create and setup a new tab group
-	 */
-	private async createAndSetupGroup(tabIds: number[], tmGroup: Group): Promise<void> {
-		const tabId = tabIds[0]; // We only ever pass one tab
-
-		const execute = async () => {
-			// Quick check using tracking set (fastest)
-			if (this.isTabIdInSplitView(tabId)) {
-				console.log('[Tab Automator] Tab in split view (tracked), aborting createGroup:', tabId);
-				this.createAndSetupGroupMaxRetries = 600;
-				return;
-			}
-
-			// Re-fetch tab to check current split view status before each retry
 			try {
-				const currentTab = await chrome.tabs.get(tabId);
-				if (this.isTabInSplitView(currentTab)) {
-					console.log(
-						'[Tab Automator] Tab entered split view, aborting createAndSetupGroup:',
-						tabId
-					);
-					this.createAndSetupGroupMaxRetries = 600; // Reset retries
+				const groupId = existing
+					? await chrome.tabs.group({ groupId: existing.id, tabIds: [tabId] })
+					: await chrome.tabs.group({ tabIds: [tabId], createProperties: { windowId } });
+
+				this.recentlyGrouped.set(tabId, Date.now());
+				await this.updateTabGroup(groupId, tmGroup);
+				return;
+			} catch (error) {
+				if (!isTransientTabEditError(error) || attempt === MAX_GROUP_ATTEMPTS) {
+					console.log('[Tab Automator] Could not group tab, giving up:', tabId, error);
 					return;
 				}
-			} catch {
-				// Tab may have been closed, abort
-				this.createAndSetupGroupMaxRetries = 600;
-				return;
+				await sleep(RETRY_BASE_MS * attempt);
 			}
-
-			// Final check before the actual API call
-			if (this.isTabIdInSplitView(tabId)) {
-				console.log('[Tab Automator] Tab entered split view just before createGroup call:', tabId);
-				this.createAndSetupGroupMaxRetries = 600;
-				return;
-			}
-
-			chrome.tabs.group({ tabIds: tabIds }, (groupId: number) => {
-				if (chrome.runtime.lastError) {
-					const errorMsg = chrome.runtime.lastError.message || '';
-					// Check if error is split view related
-					if (
-						errorMsg.includes('split') ||
-						errorMsg.includes('Cannot group') ||
-						this.isTabIdInSplitView(tabId)
-					) {
-						console.log(
-							'[Tab Automator] Split view error in createGroup, stopping retries:',
-							errorMsg
-						);
-						this.createAndSetupGroupMaxRetries = 600;
-						return;
-					}
-					if (this.createAndSetupGroupMaxRetries > 0) {
-						setTimeout(() => execute(), 100);
-						this.createAndSetupGroupMaxRetries--;
-						return;
-					}
-				}
-				this.createAndSetupGroupMaxRetries = 600;
-				this.updateTabGroup(groupId, tmGroup);
-			});
-		};
-
-		execute();
+		}
 	}
 
 	/**
 	 * Update tab group properties
 	 */
-	private updateTabGroup(groupId: number, tmGroup: Group): void {
+	private async updateTabGroup(groupId: number, tmGroup: Group): Promise<void> {
 		if (!groupId) return;
 
 		const updateProperties = {
@@ -302,17 +261,18 @@ export class TabGroupsService {
 			collapsed: tmGroup.collapsed,
 		} as chrome.tabGroups.UpdateProperties;
 
-		const execute = () => {
-			chrome.tabGroups.update(groupId, updateProperties, () => {
-				if (chrome.runtime.lastError && this.updateTabGroupMaxRetries > 0) {
-					setTimeout(() => execute(), 100);
-					this.updateTabGroupMaxRetries--;
+		for (let attempt = 1; attempt <= MAX_GROUP_ATTEMPTS; attempt++) {
+			try {
+				await chrome.tabGroups.update(groupId, updateProperties);
+				return;
+			} catch (error) {
+				if (!isTransientTabEditError(error) || attempt === MAX_GROUP_ATTEMPTS) {
+					console.log('[Tab Automator] Could not update tab group:', groupId, error);
 					return;
 				}
-			});
-		};
-
-		execute();
+				await sleep(RETRY_BASE_MS * attempt);
+			}
+		}
 	}
 
 	/**
