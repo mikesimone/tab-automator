@@ -6,6 +6,17 @@ export type ReleaseNote = {
 // Newest first. Add an entry here for every release that users should hear about.
 export const RELEASES: ReleaseNote[] = [
 	{
+		version: '1.8.1',
+		features: [
+			{
+				emoji: '🧯',
+				title: 'Fixed a browser crash while grouping tabs',
+				description:
+					'Some Microsoft Edge users on Linux saw the whole browser close while Tab Automator was putting a tab into its group, often right after switching windows. Tab Automator now always groups a tab in its own window, leaves installed web app and popup windows alone, and no longer keeps retrying when the browser says no.',
+			},
+		],
+	},
+	{
 		version: '1.8.0',
 		features: [
 			{
