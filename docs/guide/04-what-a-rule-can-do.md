@@ -63,6 +63,7 @@ A few things to know:
 
 - **Pinned and groups don't mix.** Chrome can't pin a tab that's in a group. If you pick a group, the Pinned switch turns off and grays out.
 - **Pinned and Own window don't mix either.** Pinned tabs stay where they are, so Own window grays out while Pinned is on.
+- **Tabs already in someone else's group stay put.** If a tab is already in a group that Tab Automator didn't make (one you made yourself, or one an AI helper like Muse or Claude uses for its own tabs), the rule won't pull it into its group. Everything else in the rule still works.
 - **"Ask before closing" needs a click first.** For your safety, Chrome only shows the "Leave site?" question if you've clicked or typed on the page at least once.
 
 ## Advanced: Title matcher and URL matcher

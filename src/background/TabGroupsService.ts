@@ -145,7 +145,8 @@ export class TabGroupsService {
 		if (!tmGroup) return;
 
 		const tabId = tab.id;
-		const run = this.queue.then(() => this.groupTab(tabId, tmGroup));
+		const ourTitles = new Set(tabModifier.groups.map((g) => g.title));
+		const run = this.queue.then(() => this.groupTab(tabId, tmGroup, ourTitles));
 		this.queue = run.catch(() => undefined);
 
 		await run;
@@ -202,8 +203,12 @@ export class TabGroupsService {
 	 * - A tab already in the right group is left alone, so a move never triggers another move.
 	 * - Only the "user may be dragging a tab" error is retried, a few times with backoff.
 	 *   Anything else stops: no retry loops against an error that won't go away.
+	 * - A tab that is already in someone else's group (the user's own, or one made by another
+	 *   extension such as an AI browser agent that keeps its tabs in its own group) is left alone.
+	 *   Pulling it out breaks that extension's hold on the tab (#25). Only tabs that are ungrouped
+	 *   or in one of our own groups get moved.
 	 */
-	private async groupTab(tabId: number, tmGroup: Group): Promise<void> {
+	private async groupTab(tabId: number, tmGroup: Group, ourTitles: Set<string>): Promise<void> {
 		for (let attempt = 1; attempt <= MAX_GROUP_ATTEMPTS; attempt++) {
 			const tab = await this.getGroupableTab(tabId);
 			if (!tab) return;
@@ -227,6 +232,11 @@ export class TabGroupsService {
 
 			if (existing && tab.groupId === existing.id) return; // already where it belongs
 
+			if (await this.isInForeignGroup(tab, ourTitles)) {
+				console.log('[Tab Automator] Tab is in a group we did not make, leaving it:', tabId);
+				return;
+			}
+
 			// The tab may have moved while we looked; never group across windows.
 			const again = await this.getGroupableTab(tabId);
 			if (!again || again.windowId !== windowId) return;
@@ -246,6 +256,19 @@ export class TabGroupsService {
 				}
 				await sleep(RETRY_BASE_MS * attempt);
 			}
+		}
+	}
+
+	/**
+	 * True when the tab sits in a tab group whose title is not one of Tab Automator's groups.
+	 */
+	private async isInForeignGroup(tab: chrome.tabs.Tab, ourTitles: Set<string>): Promise<boolean> {
+		if (tab.groupId === undefined || tab.groupId === -1) return false;
+		try {
+			const group = await chrome.tabGroups.get(tab.groupId);
+			return !ourTitles.has(group.title ?? '');
+		} catch {
+			return false; // group just went away; the tab is effectively ungrouped
 		}
 	}
 

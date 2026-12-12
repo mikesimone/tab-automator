@@ -290,6 +290,36 @@ describe('TabGroupsService', () => {
 			expect(mockChrome.tabGroups.update).not.toHaveBeenCalled();
 		});
 
+		it('leaves a tab alone when it is in a group we did not make (#25)', async () => {
+			const tab = githubTab({ groupId: 42 });
+			setup(tab, [{ id: 5, windowId: 1, title: 'GitHub', color: 'blue' }], 5);
+			mockChrome.tabGroups.get.mockResolvedValue({ id: 42, title: 'Muse', color: 'cyan' });
+
+			await service.applyGroupRuleToTab(githubRule(), tab, (await _getStorageAsync())!);
+
+			expect(mockChrome.tabs.group).not.toHaveBeenCalled();
+		});
+
+		it('leaves a tab alone when it is in an unnamed group', async () => {
+			const tab = githubTab({ groupId: 42 });
+			setup(tab, []);
+			mockChrome.tabGroups.get.mockResolvedValue({ id: 42, title: '', color: 'grey' });
+
+			await service.applyGroupRuleToTab(githubRule(), tab, (await _getStorageAsync())!);
+
+			expect(mockChrome.tabs.group).not.toHaveBeenCalled();
+		});
+
+		it('still moves a tab out of one of our own groups into the right one', async () => {
+			const tab = githubTab({ groupId: 42 });
+			setup(tab, [{ id: 5, windowId: 1, title: 'GitHub', color: 'blue' }], 5);
+			mockChrome.tabGroups.get.mockResolvedValue({ id: 42, title: 'YouTube', color: 'red' });
+
+			await service.applyGroupRuleToTab(githubRule(), tab, (await _getStorageAsync())!);
+
+			expect(mockChrome.tabs.group).toHaveBeenCalledWith({ groupId: 5, tabIds: [1] });
+		});
+
 		it.each(['app', 'popup', 'devtools', 'panel'])(
 			'leaves tabs in %s windows alone',
 			async (type) => {

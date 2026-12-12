@@ -6,6 +6,17 @@ export type ReleaseNote = {
 // Newest first. Add an entry here for every release that users should hear about.
 export const RELEASES: ReleaseNote[] = [
 	{
+		version: '1.8.2',
+		features: [
+			{
+				emoji: '🤝',
+				title: 'Plays nicely with AI browser helpers',
+				description:
+					'AI helpers such as Muse keep the tabs they work in inside a tab group of their own. Tab Automator used to pull those tabs into its own groups, and the helper lost track of them mid-task. Now a tab that is already in a group Tab Automator did not make stays where it is.',
+			},
+		],
+	},
+	{
 		version: '1.8.1',
 		features: [
 			{
