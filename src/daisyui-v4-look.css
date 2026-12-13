@@ -1,0 +1,377 @@
+/*
+ * Keeps the DaisyUI 4 sizes and spacing the extension was designed with, on DaisyUI 5.
+ *
+ * DaisyUI 5 changed many component defaults (smaller text in xs/sm controls, tighter card and menu
+ * padding, table borders, fixed-width inputs). Every value below is the DaisyUI 4 value for a
+ * component this extension uses, found by comparing before/after screenshots and computed styles
+ * (scripts/docs-images/ui-compare.mjs + ui-diff.py).
+ *
+ * The rules sit in their own cascade layer, ta-v4, declared after DaisyUI's layer inside Tailwind's
+ * utilities layer. That way they beat every DaisyUI rule regardless of source order (the build
+ * merges and reorders same-named layers), while plain Tailwind utilities in the markup, which are
+ * not in a sub-layer, still win over them. Modifier rules (-xs, -sm, -lg) come after the base rules
+ * so they win at equal specificity.
+ */
+
+@layer utilities {
+	@layer ta-v4 {
+		/* DaisyUI 4 left controls on the text baseline; DaisyUI 5 centres them. */
+		.btn,
+		.input,
+		.select,
+		.checkbox,
+		.radio,
+		.toggle,
+		.kbd,
+		.badge {
+			vertical-align: baseline;
+		}
+
+		.btn {
+			--size: 3rem;
+			gap: 0.5rem;
+			line-height: 1em;
+			flex-wrap: wrap;
+		}
+
+		/* Inputs and selects size to their container (DaisyUI 5 fixes them at 20rem). */
+		.input,
+		.select,
+		.textarea {
+			width: auto;
+		}
+		.input:is(:focus, :focus-within),
+		.select:is(:focus, :focus-within),
+		.textarea:focus {
+			border-color: color-mix(in oklab, var(--color-base-content) 20%, transparent);
+			outline: 2px solid color-mix(in oklab, var(--color-base-content) 20%, transparent);
+			outline-offset: 2px;
+			box-shadow: none;
+		}
+		.input,
+		.select {
+			height: 3rem;
+		}
+		/* A bare input inside an .input wrapper (the search box) keeps its natural size. */
+		.input input {
+			width: auto;
+			height: auto;
+		}
+		.input {
+			padding-inline: 1rem;
+			font-size: 1rem;
+			line-height: 1.5rem;
+		}
+		.select {
+			padding-inline: 1rem 2.5rem;
+			font-size: 0.875rem;
+			line-height: 2;
+		}
+
+		.card-body {
+			padding: 2rem;
+			font-size: inherit;
+		}
+		.card-title {
+			font-size: 1.25rem;
+			line-height: 1.75rem;
+		}
+
+		.table {
+			border-collapse: collapse;
+			font-size: 0.875rem;
+			line-height: 1.25rem;
+		}
+		.table :where(thead tr :is(td, th), tbody tr:not(:last-child) :is(td, th)) {
+			border-bottom: 0;
+		}
+		.table :where(thead tr, tbody tr:not(:last-child), tbody tr:first-child:last-child) {
+			border-bottom: 1px solid var(--color-base-200);
+		}
+		.table :where(thead, tfoot) {
+			font-size: 0.75rem;
+			line-height: 1rem;
+			font-weight: 700;
+		}
+
+		.menu {
+			line-height: 1.25rem;
+		}
+		.menu :where(li:not(.menu-title) > :not(ul, menu, details, .menu-title, .btn)),
+		.menu :where(li:not(.menu-title) > details > summary:not(.menu-title)) {
+			padding-block: 0.5rem;
+			padding-inline: 1rem;
+		}
+
+		.kbd {
+			padding-inline: 0.5rem;
+			min-height: 2.2em;
+			min-width: 2.2em;
+			height: auto;
+			cursor: default;
+			flex-shrink: 1;
+			white-space: normal;
+		}
+
+		.tooltip {
+			text-align: center;
+		}
+
+		/* DaisyUI 5 centres avatars in a flex row; they used to follow the row's alignment. */
+		.avatar {
+			align-self: auto;
+			vertical-align: baseline;
+		}
+
+		.alert {
+			padding: 1rem;
+		}
+
+		.modal-action {
+			gap: 0;
+		}
+		.modal-action > :not([hidden]) ~ :not([hidden]) {
+			margin-inline-start: 0.5rem;
+		}
+
+		/* Scrollbars in the text colour, brighter while hovered. */
+		* {
+			scrollbar-color: color-mix(in oklch, currentColor 35%, transparent) transparent;
+		}
+		*:hover {
+			scrollbar-color: color-mix(in oklch, currentColor 60%, transparent) transparent;
+		}
+
+		/* An open dialog or drawer always reserved the scrollbar's width on the page, so the page behind it
+		   does not shift. DaisyUI 5 only does that when the page itself scrolls. */
+		:root:has(
+				:is(.modal-open, .modal:target, .modal-toggle:checked + .modal, .modal[open]),
+				.drawer:not(.drawer-open) > .drawer-toggle:checked
+			) {
+			overflow: hidden;
+			scrollbar-gutter: stable;
+		}
+
+		.badge {
+			--size: 1.25rem;
+			line-height: 1.25rem;
+			padding-inline: 0.563rem;
+			border-radius: 1.9rem;
+		}
+
+		/*
+		 * Toggles: DaisyUI 4's filled pill, whose knob is drawn with inset shadows in the page
+		 * colour. DaisyUI 5 draws the knob as a grid item instead, which needs its own widths.
+		 */
+		.toggle {
+			--tglbg: var(--color-base-100);
+			--handleoffset: 1.5rem;
+			--handleoffsetcalculator: calc(var(--handleoffset) * -1);
+			display: inline-block;
+			width: 3rem;
+			height: 1.5rem;
+			padding: 0;
+			border: 1px solid currentColor;
+			border-radius: 1.9rem;
+			color: color-mix(in oklab, var(--color-base-content) 50%, transparent);
+			background-color: currentColor;
+			box-shadow:
+				var(--handleoffsetcalculator) 0 0 2px var(--tglbg) inset,
+				0 0 0 2px var(--tglbg) inset;
+			transition:
+				background,
+				box-shadow 0.2s ease-out;
+		}
+		.toggle:before {
+			display: none;
+		}
+		.toggle:is(:checked, [aria-checked='true'], :has(> input:checked)) {
+			--handleoffsetcalculator: var(--handleoffset);
+			color: var(--color-base-content);
+			background-color: currentColor;
+		}
+		.toggle-primary:is(:checked, [aria-checked='true'], :has(> input:checked)) {
+			border-color: color-mix(in oklab, var(--color-primary) 10%, transparent);
+			background-color: var(--color-primary);
+			color: var(--color-primary-content);
+		}
+		.toggle-success:is(:checked, [aria-checked='true'], :has(> input:checked)) {
+			border-color: color-mix(in oklab, var(--color-success) 10%, transparent);
+			background-color: var(--color-success);
+			color: var(--color-success-content);
+		}
+		.toggle:disabled {
+			opacity: 0.3;
+			cursor: not-allowed;
+			border-color: var(--color-base-content);
+			background-color: transparent;
+			box-shadow:
+				var(--handleoffsetcalculator) 0 0 2px var(--tglbg) inset,
+				0 0 0 2px var(--tglbg) inset,
+				0 0 0 3px var(--color-base-content) inset,
+				var(--handleoffsetcalculator) 0 0 3px var(--color-base-content) inset;
+		}
+
+		/* Radios: a solid dot drawn with an inset ring in the page colour. */
+		.radio {
+			padding: 0;
+			border-color: color-mix(in oklab, var(--color-base-content) 20%, transparent);
+		}
+		.radio:before {
+			display: none;
+		}
+		.radio:is(:checked, [aria-checked='true']) {
+			border-color: color-mix(in oklab, var(--color-base-content) 20%, transparent);
+			background-color: var(--color-base-content);
+			box-shadow:
+				0 0 0 4px var(--color-base-100) inset,
+				0 0 0 4px var(--color-base-100) inset;
+		}
+		.radio-primary,
+		.radio-primary:is(:checked, [aria-checked='true']) {
+			border-color: var(--color-primary);
+		}
+		.radio-primary:is(:checked, [aria-checked='true']) {
+			background-color: var(--color-primary);
+		}
+
+		/* Bordered tabs: a 2px underline under every tab, full colour under the active one. */
+		.tabs {
+			--tab-height: 2rem;
+			display: grid;
+			align-items: end;
+		}
+		.tabs > .tab {
+			grid-row-start: 1;
+		}
+		.tabs-lg {
+			--tab-height: 3rem;
+		}
+		.tabs-lg > .tab {
+			--tab-p: 1.25rem;
+			font-size: 1.125rem;
+		}
+		.tab {
+			--tab-p: 1rem;
+			line-height: 2;
+		}
+		.tabs-border > .tab {
+			border-radius: 0;
+			border-bottom: 2px solid color-mix(in oklab, var(--color-base-content) 20%, transparent);
+			color: var(--color-base-content);
+		}
+		.tabs-border > .tab:before {
+			display: none;
+		}
+		.tabs-border > .tab.tab-active {
+			border-bottom-color: var(--color-base-content);
+		}
+
+		.collapse-title,
+		.collapse > input:is([type='checkbox'], [type='radio']) {
+			min-height: 3.75rem;
+		}
+
+		/* Size modifiers. */
+		.btn-xs {
+			--size: 1.5rem;
+			--fontsize: 0.75rem;
+		}
+		.btn-sm {
+			--size: 2rem;
+			--fontsize: 0.875rem;
+		}
+		.btn-lg {
+			--size: 4rem;
+		}
+		.btn-circle {
+			--size: 3rem;
+		}
+		.btn-circle:where(.btn-sm) {
+			--size: 2rem;
+		}
+		.btn-circle:where(.btn-xs) {
+			--size: 1.5rem;
+		}
+
+		.input-xs,
+		.select-xs {
+			height: 1.5rem;
+			font-size: 0.75rem;
+			line-height: 1.625;
+			padding-inline-start: 0.5rem;
+		}
+		.input-xs {
+			padding-inline-end: 0.5rem;
+		}
+		.input-sm,
+		.select-sm {
+			height: 2rem;
+			font-size: 0.875rem;
+			line-height: 2rem;
+			padding-inline-start: 0.75rem;
+		}
+		.input-sm {
+			padding-inline-end: 0.75rem;
+		}
+		.select-xs,
+		.select-sm {
+			padding-inline-end: 2rem;
+		}
+
+		.table-xs :not(thead, tfoot) tr {
+			font-size: 0.75rem;
+			line-height: 1rem;
+		}
+
+		.kbd-xs {
+			padding-inline: 0.25rem;
+			font-size: 0.75rem;
+			line-height: 1rem;
+			min-height: 1.2em;
+			min-width: 1.2em;
+		}
+		.kbd-sm {
+			padding-inline: 0.25rem;
+			font-size: 0.875rem;
+			line-height: 1.25rem;
+			min-height: 1.6em;
+			min-width: 1.6em;
+		}
+
+		.badge-sm {
+			--size: 1rem;
+			font-size: 0.75rem;
+			line-height: 1rem;
+			padding-inline: 0.438rem;
+		}
+		.badge-xs {
+			--size: 0.75rem;
+			font-size: 0.75rem;
+			line-height: 0.75rem;
+			padding-inline: 0.313rem;
+		}
+
+		.toggle-sm {
+			--handleoffset: 0.75rem;
+			width: 2rem;
+			height: 1.25rem;
+		}
+		.toggle-xs {
+			--handleoffset: 0.5rem;
+			width: 1.5rem;
+			height: 1rem;
+		}
+
+		.btn-link {
+			border-color: transparent;
+		}
+
+		.btn:is(:disabled, [disabled], .btn-disabled) {
+			border-color: color-mix(in oklab, var(--color-base-content) 20%, transparent);
+			background-color: color-mix(in oklab, var(--color-neutral) 20%, transparent);
+			color: color-mix(in oklab, var(--color-base-content) 20%, transparent);
+			box-shadow: none;
+		}
+	}
+}

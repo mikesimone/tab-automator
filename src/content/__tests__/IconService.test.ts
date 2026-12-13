@@ -8,7 +8,7 @@ const mockChrome = {
 	},
 };
 
-// @ts-ignore
+// @ts-expect-error test double for a browser global
 global.chrome = mockChrome;
 
 // Mock document
@@ -20,8 +20,8 @@ const mockDocument = {
 	createElement: vi.fn(),
 };
 
-// @ts-ignore
-global.document = mockDocument as any;
+// jsdom's document is read-only, so swap it through Vitest.
+vi.stubGlobal('document', mockDocument);
 
 describe('IconService', () => {
 	let service: IconService;

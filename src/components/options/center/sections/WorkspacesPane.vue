@@ -52,7 +52,7 @@
 											New window
 										</button>
 										<select
-											class="select select-xs select-bordered max-w-40"
+											class="select select-xs max-w-40"
 											aria-label="Move to another window"
 											:disabled="(targetWindows[workspace.id] ?? []).length === 0"
 											@change="(event) => moveToWindow(workspace, event)"

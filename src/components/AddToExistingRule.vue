@@ -2,7 +2,7 @@
 	<div class="divider text-xs opacity-70 my-3">Or add to an existing rule</div>
 
 	<div class="flex flex-col gap-2">
-		<select v-model="selectedRuleId" class="select select-xs select-bordered w-full">
+		<select v-model="selectedRuleId" class="select select-xs w-full">
 			<option disabled value="">Choose a rule…</option>
 			<option v-for="rule in rulesStore.rules" :key="rule.id" :value="rule.id">
 				{{ rule.name }}{{ rule.is_enabled === false ? ' (off)' : '' }}
@@ -13,7 +13,7 @@
 			<label
 				v-for="option in ADD_TO_RULE_SCOPES"
 				:key="option.value"
-				class="label cursor-pointer justify-start items-start gap-2 p-0"
+				class="field-label cursor-pointer justify-start items-start gap-2 p-0"
 			>
 				<input v-model="scope" :value="option.value" class="radio radio-xs mt-0.5" type="radio" />
 				<span class="flex flex-col">

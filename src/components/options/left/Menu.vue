@@ -3,7 +3,7 @@
 		<li v-for="menuItem in props.menuItems" :key="menuItem.component">
 			<a
 				:class="{
-					active: menuStore.currentMenuItem?.title === menuItem.title,
+					'menu-active': menuStore.currentMenuItem?.title === menuItem.title,
 				}"
 				@click.prevent="onMenuClicked(menuItem)"
 			>

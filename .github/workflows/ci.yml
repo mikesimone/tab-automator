@@ -19,7 +19,7 @@ jobs:
 
     strategy:
       matrix:
-        node-version: [20.x]
+        node-version: [22.x]
 
     steps:
       - name: Checkout repository
@@ -32,6 +32,12 @@ jobs:
 
       - name: Install dependencies
         run: npm ci
+
+      - name: 'Lint'
+        run: npm run lint
+
+      - name: 'Type check'
+        run: npx vue-tsc --noEmit
 
       - name: 'Test'
         run: npx vitest --coverage.enabled true
@@ -76,7 +82,7 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        node-version: [20.x]
+        node-version: [22.x]
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
@@ -138,7 +144,7 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        node-version: [20.x]
+        node-version: [22.x]
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
@@ -164,8 +170,8 @@ jobs:
       - name: Upload extension zip as artifact
         uses: actions/upload-artifact@v7
         with:
-          name: tabee-extension-v${{ steps.version.outputs.version }}
-          path: tabee.zip
+          name: tab-automator-v${{ steps.version.outputs.version }}
+          path: tab-automator.zip
           retention-days: 30
 
       - name: Find PR number
@@ -185,7 +191,7 @@ jobs:
             const path = require('path');
 
             // The zip file is at the root
-            const zipFile = 'tabee.zip';
+            const zipFile = 'tab-automator.zip';
 
             if (!fs.existsSync(zipFile)) {
               console.log('No zip file found at:', zipFile);
@@ -204,7 +210,7 @@ jobs:
               run_id: runId
             });
 
-            const artifact = artifacts.artifacts.find(a => a.name.startsWith('tabee-extension-v'));
+            const artifact = artifacts.artifacts.find(a => a.name.startsWith('tab-automator-v'));
             const artifactUrl = artifact
               ? `https://github.com/${repo.owner}/${repo.repo}/actions/runs/${runId}/artifacts/${artifact.id}`
               : `https://github.com/${repo.owner}/${repo.repo}/actions/runs/${runId}`;

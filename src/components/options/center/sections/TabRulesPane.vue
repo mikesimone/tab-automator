@@ -16,7 +16,7 @@
 
 			<label
 				v-if="rulesStore.rules.length > 0"
-				class="label cursor-pointer gap-2 tooltip tooltip-left"
+				class="field-label cursor-pointer gap-2 tooltip tooltip-left min-h-[37px]"
 				data-tip="Stops every rule from applying until you resume. Shortcut: Alt+Shift+P"
 			>
 				<span class="label-text text-xs">Pause all rules</span>

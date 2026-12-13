@@ -34,7 +34,7 @@
 							<!-- Search bar for Rules -->
 							<label
 								v-if="hasRules && currentContent.component === 'TabRulesPane'"
-								class="input input-xs input-bordered flex items-center gap-2 w-48 focus-within:w-64 transition-all"
+								class="input input-xs flex items-center gap-2 w-48 focus-within:w-64 transition-all"
 							>
 								<input
 									ref="searchInput"

@@ -7,7 +7,7 @@ What they do: launch a real, headed Chromium on a private virtual display with t
 ## You need
 
 - `Xvfb` on display `:99`, e.g. `Xvfb :99 -screen 0 3400x1200x24 -nolisten tcp -ac &` (the display is private; do not point these at a real desktop)
-- ImageMagick (`import`), Python 3 with Pillow, Node 20+ and `playwright-core` (`npm i playwright-core` somewhere on the module path)
+- ImageMagick (`import`), Python 3 with Pillow, Node 22+ and `playwright-core` (`npm i playwright-core` somewhere on the module path)
 - A Chromium build for Playwright (`TA_CHROME` overrides the default path), plus an emoji font such as Noto Color Emoji
 - A built extension: `npm run build` (`TA_DIST` overrides the `dist/` location)
 - Network access: the scenes load real sites (GitHub, Google, Wikipedia, BBC News, YouTube, Chrome docs and others)
@@ -29,6 +29,17 @@ python3 scripts/docs-images/compose.py            # 03, 04, 11 and the copy into
 ```
 
 `guide-screens.mjs` makes the screenshots in `docs/guide/images/` for the user guide. It needs no internet (made-up sample sites are served locally on port 80): `xvfb-run -a node scripts/docs-images/guide-screens.mjs`.
+
+`ui-compare.mjs` and `ui-diff.py` check that a dependency upgrade did not change the look. Build the old version, capture it, build the new one, capture again, then compare:
+
+```
+SHOT_OUT=/tmp/ui-before DUMP_STYLES=1 xvfb-run -a -s "-screen 0 1600x1200x24" node scripts/docs-images/ui-compare.mjs
+# ...upgrade, npm run build...
+SHOT_OUT=/tmp/ui-after DUMP_STYLES=1 xvfb-run -a -s "-screen 0 1600x1200x24" node scripts/docs-images/ui-compare.mjs
+python3 scripts/docs-images/ui-diff.py /tmp/ui-before /tmp/ui-after /tmp/ui-diff
+```
+
+It captures 25 views of the side panel and Options page in each theme (`THEMES=amethyst,amethyst-light,tabee,dim` by default, comma-separated) using local made-up sites on port 80. `DUMP_STYLES=1` also writes each view's computed styles as JSON, which shows what changed when the pixels differ.
 
 `store-ui-screens.mjs`, `store-promo-tile.mjs` and `store-finalize.py` regenerate the Chrome Web Store screenshots and promo tile in `docs/store/`.
 

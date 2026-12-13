@@ -206,7 +206,7 @@ In case you want to contribute or just want to play with the code, follow the gu
 
 ### Setup
 
-Download and install [NodeJS](http://nodejs.org/download/) v20+ to get [npm](https://www.npmjs.org/).
+Download and install [NodeJS](http://nodejs.org/download/) v22+ to get [npm](https://www.npmjs.org/).
 
 💡 Use `nvm` to allow you to quickly install and use different versions of node via the command line.
 

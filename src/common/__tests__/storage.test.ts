@@ -16,7 +16,7 @@ import { _pullFromSyncIfNewer } from '../syncStorage';
 const mockLocalStorage: Record<string, any> = {};
 const mockSyncStorage: Record<string, any> = {};
 
-// @ts-ignore - global is from vitest setup
+// @ts-expect-error test double for a browser global
 global.chrome = {
 	storage: {
 		local: {

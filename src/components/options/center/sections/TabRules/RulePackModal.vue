@@ -10,7 +10,7 @@
 				<input
 					v-model="packName"
 					type="text"
-					class="input input-bordered input-sm w-full mt-4"
+					class="input input-sm w-full mt-4"
 					placeholder="Name for this pack (optional), e.g. Dev, staging and prod badges"
 				/>
 
@@ -24,7 +24,7 @@
 
 				<ul class="max-h-72 overflow-y-auto flex flex-col gap-1">
 					<li v-for="rule in rulesStore.rules" :key="rule.id">
-						<label class="label cursor-pointer justify-start gap-3 py-1">
+						<label class="field-label cursor-pointer justify-start gap-3 py-1">
 							<input
 								v-model="selectedExportIds"
 								type="checkbox"
@@ -63,7 +63,7 @@
 					ref="fileInput"
 					type="file"
 					accept=".json,application/json"
-					class="file-input file-input-xs file-input-bordered w-full mt-4"
+					class="file-input file-input-xs w-full mt-4"
 					@change="onFileChosen"
 				/>
 
@@ -81,7 +81,7 @@
 
 					<ul class="max-h-72 overflow-y-auto flex flex-col gap-1">
 						<li v-for="(rule, index) in importableRules" :key="index">
-							<label class="label cursor-pointer justify-start gap-3 py-1">
+							<label class="field-label cursor-pointer justify-start gap-3 py-1">
 								<input
 									v-model="selectedImportIndexes"
 									type="checkbox"

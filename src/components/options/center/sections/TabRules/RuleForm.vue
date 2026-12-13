@@ -19,29 +19,29 @@
 
 	<div class="flex flex-wrap md:flex-nowrap gap-2">
 		<div class="form-control w-full md:max-w-xs md:flex-1">
-			<div class="label">
+			<div class="field-label">
 				<span class="label-text text-sm">Name</span>
 			</div>
 			<input
 				ref="currentRuleNameInput"
 				v-model="currentRule.name"
-				class="input input-xs input-bordered w-full"
+				class="input input-xs w-full"
 				placeholder="e.g. Pinned GMail"
 				required
 				type="text"
 				autofocus
 				tabindex="0"
 			/>
-			<div v-if="showHelp" class="label">
+			<div v-if="showHelp" class="field-label">
 				<span class="text-xs opacity-80 label-text-alt">Give an explicit name, just for you</span>
 			</div>
 		</div>
 
-		<div class="form-control w-full md:max-w-xs md:flex-0">
-			<div class="label">
+		<div class="form-control w-full md:max-w-xs">
+			<div class="field-label">
 				<span class="label-text text-sm">Detection</span>
 			</div>
-			<select v-model="currentRule.detection" class="select select-xs select-bordered">
+			<select v-model="currentRule.detection" class="select select-xs">
 				<option v-for="(detection, index) in detections" :key="index" :value="detection.value">
 					{{ detection.name }}
 				</option>
@@ -49,17 +49,17 @@
 		</div>
 
 		<div class="form-control w-full md:max-w-xs md:flex-1">
-			<div class="label">
+			<div class="field-label">
 				<span class="label-text text-sm">URL Fragment</span>
 			</div>
 			<input
 				v-model="currentRule.url_fragment"
-				class="input input-xs input-bordered w-full md:max-w-xs"
+				class="input input-xs w-full md:max-w-xs"
 				placeholder="e.g mail.google.com"
 				required
 				type="text"
 			/>
-			<div v-if="showHelp" class="label">
+			<div v-if="showHelp" class="field-label">
 				<span class="text-xs opacity-80 label-text-alt">URL fragment to find</span>
 			</div>
 		</div>
@@ -69,8 +69,8 @@
 		<hr class="border-base-300" />
 
 		<div class="flex flex-wrap md:flex-nowrap gap-2 mt-4">
-			<div v-if="!isGroupFormVisible" class="form-control w-full md:max-w-xs md:flex-0">
-				<div class="label">
+			<div v-if="!isGroupFormVisible" class="form-control w-full md:max-w-xs">
+				<div class="field-label">
 					<span class="label-text text-sm">Group</span>
 				</div>
 
@@ -80,9 +80,9 @@
 					Create new group
 				</button>
 			</div>
-			<div v-else class="bg-base-300 rounded-md w-full md:max-w-xs md:flex-0 px-2 pb-2">
+			<div v-else class="bg-base-300 rounded-md w-full md:max-w-xs px-2 pb-2">
 				<div class="flex justify-between items-center">
-					<div class="label">
+					<div class="field-label">
 						<span class="label-text text-sm">Group</span>
 					</div>
 					<CloseIcon class="cursor-pointer hover:text-error !h-4 !w-4" @click="hideGroupForm" />
@@ -91,11 +91,8 @@
 				<ShortGroupForm v-if="newGroup" v-model="newGroup" @on-close="hideGroupForm" />
 			</div>
 
-			<div
-				v-show="!isCustomIconFormVisible"
-				class="form-control w-full md:w-40 md:max-w-xs md:flex-0"
-			>
-				<div class="label">
+			<div v-show="!isCustomIconFormVisible" class="form-control w-full md:w-40 md:max-w-xs">
+				<div class="field-label">
 					<span class="label-text text-sm">Icon</span>
 				</div>
 
@@ -118,10 +115,10 @@
 			</div>
 			<div
 				v-show="isCustomIconFormVisible"
-				class="bg-base-300 rounded-md w-full md:max-w-xs md:flex-0 px-2 pb-2"
+				class="bg-base-300 rounded-md w-full md:max-w-xs px-2 pb-2"
 			>
 				<div class="flex justify-between items-center">
-					<div class="label">
+					<div class="field-label">
 						<span class="label-text text-sm">Custom Icon</span>
 					</div>
 					<CloseIcon
@@ -133,9 +130,8 @@
 				<div class="flex items-center justify-between gap-2">
 					<img v-if="isCustomIcon" :src="currentRule.tab.icon" class="w-6 h-6" />
 					<input
-						ref="customIconInput"
 						v-model="currentRule.tab.icon"
-						class="input input-xs input-bordered w-full"
+						class="input input-xs w-full"
 						:class="{
 							'input-error':
 								!isCustomIcon && currentRule.tab.icon !== '' && currentRule.tab.icon !== null,
@@ -146,7 +142,7 @@
 						@paste="handleImagePaste"
 					/>
 				</div>
-				<div v-if="showHelp" class="label">
+				<div v-if="showHelp" class="field-label">
 					<span class="text-xs opacity-80 label-text-alt"
 						>You can set a custom URL, paste an image directly, or use a data URI</span
 					>
@@ -154,17 +150,17 @@
 			</div>
 
 			<div class="form-control w-full md:flex-1">
-				<div class="label">
+				<div class="field-label">
 					<span class="label-text text-sm">Tab title</span>
 				</div>
 				<input
 					v-model="currentRule.tab.title"
-					class="input input-xs input-bordered w-full"
+					class="input input-xs w-full"
 					placeholder="e.g. Hey {title}"
 					required
 					type="text"
 				/>
-				<div class="label">
+				<div class="field-label">
 					<span v-if="showHelp" class="text-xs opacity-80 label-text-alt">
 						You can inject any DOM content with {selector}. Examples: {title} for website title,
 						{h1}, {#id}, {.class}, etc.
@@ -175,7 +171,7 @@
 
 		<div class="grid grid-cols-2 gap-2 mt-6">
 			<div class="form-control max-w-xs">
-				<label class="cursor-pointer label">
+				<label class="cursor-pointer field-label">
 					<span class="label-text text-xs">Pinned</span>
 					<input
 						v-model="currentRule.tab.pinned"
@@ -187,7 +183,7 @@
 				</label>
 			</div>
 			<div class="form-control max-w-xs">
-				<label class="cursor-pointer label">
+				<label class="cursor-pointer field-label">
 					<span class="label-text text-xs">Ask before closing</span>
 					<input
 						v-model="currentRule.tab.protected"
@@ -198,7 +194,7 @@
 				</label>
 			</div>
 			<div class="form-control max-w-xs">
-				<label class="cursor-pointer label">
+				<label class="cursor-pointer field-label">
 					<span class="label-text text-xs">Unique</span>
 					<input
 						v-model="currentRule.tab.unique"
@@ -209,7 +205,7 @@
 				</label>
 			</div>
 			<div class="form-control max-w-xs">
-				<label class="cursor-pointer label">
+				<label class="cursor-pointer field-label">
 					<span class="label-text text-xs">Muted</span>
 					<input
 						v-model="currentRule.tab.muted"
@@ -220,7 +216,7 @@
 				</label>
 			</div>
 			<div class="form-control max-w-xs">
-				<label class="cursor-pointer label">
+				<label class="cursor-pointer field-label">
 					<span class="label-text text-xs">Own window <NewFeature /></span>
 					<input
 						v-model="currentRule.tab.dedicated_window"
@@ -241,7 +237,7 @@
 
 		<div class="mt-6 bg-base-200 rounded-md px-3 py-2">
 			<div class="form-control">
-				<label class="cursor-pointer label">
+				<label class="cursor-pointer field-label">
 					<span class="label-text text-sm">Auto-refresh <NewFeature /></span>
 					<input
 						v-model="autoRefreshEnabled"
@@ -249,7 +245,7 @@
 						type="checkbox"
 					/>
 				</label>
-				<div v-if="showHelp" class="label pt-0">
+				<div v-if="showHelp" class="field-label pt-0">
 					<span class="text-xs opacity-80 label-text-alt">
 						Reloads matching tabs on a timer. The timer restarts every time the page loads. You can
 						pause it for one tab from the right-click menu.
@@ -258,7 +254,7 @@
 			</div>
 
 			<div v-if="autoRefreshEnabled && currentRule.tab.auto_refresh" class="mt-2">
-				<div class="label pb-1">
+				<div class="field-label pb-1">
 					<span class="label-text text-xs">Every</span>
 				</div>
 				<div class="flex flex-wrap items-center gap-x-4 gap-y-2">
@@ -289,23 +285,23 @@
 					<template v-if="autoRefreshChoice === 'custom'">
 						<input
 							v-model.number="autoRefreshIntervalValue"
-							class="input input-xs input-bordered w-20"
+							class="input input-xs w-20"
 							min="1"
 							type="number"
 						/>
-						<select v-model="autoRefreshIntervalUnit" class="select select-xs select-bordered">
+						<select v-model="autoRefreshIntervalUnit" class="select select-xs">
 							<option value="seconds">seconds</option>
 							<option value="minutes">minutes</option>
 							<option value="hours">hours</option>
 						</select>
 					</template>
 				</div>
-				<div v-if="autoRefreshIntervalNote" class="label">
+				<div v-if="autoRefreshIntervalNote" class="field-label">
 					<span class="text-xs text-warning label-text-alt">{{ autoRefreshIntervalNote }}</span>
 				</div>
 
 				<div class="grid grid-cols-1 md:grid-cols-2 gap-x-2 mt-2">
-					<label class="cursor-pointer label">
+					<label class="cursor-pointer field-label">
 						<span class="label-text text-xs">Don't refresh while it's the active tab</span>
 						<input
 							v-model="currentRule.tab.auto_refresh.only_when_tab_inactive"
@@ -313,7 +309,7 @@
 							type="checkbox"
 						/>
 					</label>
-					<label class="cursor-pointer label">
+					<label class="cursor-pointer field-label">
 						<span class="label-text text-xs">Don't refresh while its window is focused</span>
 						<input
 							v-model="currentRule.tab.auto_refresh.only_when_window_unfocused"
@@ -321,7 +317,7 @@
 							type="checkbox"
 						/>
 					</label>
-					<label class="cursor-pointer label">
+					<label class="cursor-pointer field-label">
 						<span class="label-text text-xs">Wait while the tab is playing audio</span>
 						<input
 							v-model="currentRule.tab.auto_refresh.skip_if_playing_audio"
@@ -329,7 +325,7 @@
 							type="checkbox"
 						/>
 					</label>
-					<label class="cursor-pointer label">
+					<label class="cursor-pointer field-label">
 						<span class="label-text text-xs">Wait if I've typed into the page</span>
 						<input
 							v-model="currentRule.tab.auto_refresh.skip_if_editing"
@@ -337,7 +333,7 @@
 							type="checkbox"
 						/>
 					</label>
-					<label class="cursor-pointer label">
+					<label class="cursor-pointer field-label">
 						<span class="label-text text-xs">Hard refresh (skip the cache)</span>
 						<input
 							v-model="currentRule.tab.auto_refresh.bypass_cache"
@@ -346,7 +342,7 @@
 						/>
 					</label>
 				</div>
-				<div v-if="showHelp" class="label">
+				<div v-if="showHelp" class="field-label">
 					<span class="text-xs opacity-80 label-text-alt">
 						When a refresh is due but one of these conditions holds, Tab Automator checks again
 						every 30 seconds and refreshes as soon as it's allowed.
@@ -360,18 +356,18 @@
 
 			<div class="grid grid-cols-1 md:grid-cols-2 gap-2">
 				<label class="form-control w-full flex-1">
-					<div class="label">
+					<div class="field-label">
 						<span class="label-text text-sm">Title matcher</span>
 					</div>
 					<input
 						v-model="currentRule.tab.title_matcher"
-						class="input input-xs input-bordered w-full"
+						class="input input-xs w-full"
 						placeholder="Title matcher"
 						required
 						type="text"
 					/>
 					<div v-if="showHelp">
-						<div class="label">
+						<div class="field-label">
 							<span class="text-xs opacity-80 label-text-alt">
 								Regex to capture text from page title. Use @0, @1, @2... in Tab Title to reference
 								captured groups.</span
@@ -381,18 +377,18 @@
 					</div>
 				</label>
 				<label class="form-control w-full flex-1">
-					<div class="label">
+					<div class="field-label">
 						<span class="label-text text-sm">URL matcher</span>
 					</div>
 					<input
 						v-model="currentRule.tab.url_matcher"
-						class="input input-xs input-bordered w-full"
+						class="input input-xs w-full"
 						placeholder="URL matcher"
 						required
 						type="text"
 					/>
 					<div v-if="showHelp">
-						<div class="label">
+						<div class="field-label">
 							<span class="text-xs opacity-80 label-text-alt">
 								Regex to capture text from URL. Use $0, $1, $2... in Tab Title to reference captured
 								groups.</span
@@ -420,7 +416,7 @@
 					</span>
 				</label>
 				<div v-if="showHelp">
-					<div class="label">
+					<div class="field-label">
 						<span class="text-xs opacity-80 label-text-alt">
 							If the rule is not enabled, it will not be applied.
 						</span>
@@ -666,7 +662,6 @@ const save = async () => {
 
 const isAdvancedOpenWhenMounted = ref(false);
 const currentRuleNameInput = ref<HTMLInputElement | null>(null);
-const customIconInput = ref<HTMLInputElement | null>(null);
 
 const handleImagePaste = async (event: ClipboardEvent) => {
 	const items = event.clipboardData?.items;

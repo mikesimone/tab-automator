@@ -9,33 +9,22 @@ vi.mock('../debugLog', () => ({
 
 describe('UrlChangeDetector', () => {
 	let detector: UrlChangeDetector;
-	let originalLocation: Location;
-	let originalHistory: History;
 
 	beforeEach(() => {
-		// Save original objects
-		originalLocation = window.location;
-		originalHistory = window.history;
-
-		// Mock location.href
-		delete (window as any).location;
-		(window as any).location = {
+		// jsdom's location and history are read-only, so swap them through Vitest.
+		vi.stubGlobal('location', {
 			href: 'https://example.com/page1',
-		};
-
-		// Mock history API
-		window.history = {
+		});
+		vi.stubGlobal('history', {
 			pushState: vi.fn(),
 			replaceState: vi.fn(),
-		} as any;
+		});
 
 		detector = new UrlChangeDetector();
 	});
 
 	afterEach(() => {
-		// Restore original objects
-		(window as any).location = originalLocation;
-		window.history = originalHistory;
+		vi.unstubAllGlobals();
 		vi.clearAllTimers();
 	});
 
@@ -74,7 +63,7 @@ describe('UrlChangeDetector', () => {
 			detector.onChange(callback);
 
 			// Change URL
-			window.location.href = 'https://example.com/page2';
+			location.href = 'https://example.com/page2';
 
 			// Trigger check
 			(detector as any).checkUrlChange();
@@ -103,7 +92,7 @@ describe('UrlChangeDetector', () => {
 			detector.onChange(callback2);
 
 			// Change URL
-			window.location.href = 'https://example.com/page2';
+			location.href = 'https://example.com/page2';
 
 			// Trigger check
 			(detector as any).checkUrlChange();
@@ -123,7 +112,7 @@ describe('UrlChangeDetector', () => {
 			detector.onChange(successCallback);
 
 			// Change URL
-			window.location.href = 'https://example.com/page2';
+			location.href = 'https://example.com/page2';
 
 			// Trigger check
 			(detector as any).checkUrlChange();
@@ -143,7 +132,7 @@ describe('UrlChangeDetector', () => {
 			detector.onChange(callback);
 
 			// Change URL
-			window.location.href = 'https://example.com/page2';
+			location.href = 'https://example.com/page2';
 
 			// Trigger check
 			(detector as any).checkUrlChange();
@@ -151,7 +140,7 @@ describe('UrlChangeDetector', () => {
 			expect((detector as any).lastUrl).toBe('https://example.com/page2');
 
 			// Change URL again
-			window.location.href = 'https://example.com/page3';
+			location.href = 'https://example.com/page3';
 
 			// Trigger check
 			(detector as any).checkUrlChange();
@@ -172,8 +161,8 @@ describe('UrlChangeDetector', () => {
 			(detector as any).interceptHistoryAPI();
 
 			// Simulate pushState changing the URL
-			const oldHref = window.location.href;
-			window.location.href = 'https://example.com/page2';
+			const oldHref = location.href;
+			location.href = 'https://example.com/page2';
 			history.pushState(null, '', '/page2');
 
 			// Verify URL change was detected via callback
@@ -188,8 +177,8 @@ describe('UrlChangeDetector', () => {
 			(detector as any).interceptHistoryAPI();
 
 			// Simulate replaceState changing the URL
-			const oldHref = window.location.href;
-			window.location.href = 'https://example.com/page2';
+			const oldHref = location.href;
+			location.href = 'https://example.com/page2';
 			history.replaceState(null, '', '/page2');
 
 			// Verify URL change was detected via callback
@@ -221,11 +210,11 @@ describe('UrlChangeDetector', () => {
 			detector.onChange(callback);
 
 			// Initial URL: GitHub repo
-			window.location.href = 'https://github.com/owner/repo';
-			(detector as any).lastUrl = window.location.href;
+			location.href = 'https://github.com/owner/repo';
+			(detector as any).lastUrl = location.href;
 
 			// Navigate to issues (SPA navigation)
-			window.location.href = 'https://github.com/owner/repo/issues';
+			location.href = 'https://github.com/owner/repo/issues';
 			(detector as any).checkUrlChange();
 
 			expect(callback).toHaveBeenCalledWith(
@@ -234,7 +223,7 @@ describe('UrlChangeDetector', () => {
 			);
 
 			// Navigate to specific issue
-			window.location.href = 'https://github.com/owner/repo/issues/123';
+			location.href = 'https://github.com/owner/repo/issues/123';
 			(detector as any).checkUrlChange();
 
 			expect(callback).toHaveBeenCalledWith(
@@ -247,11 +236,11 @@ describe('UrlChangeDetector', () => {
 			const callback = vi.fn();
 			detector.onChange(callback);
 
-			window.location.href = 'https://example.com/page?tab=1';
-			(detector as any).lastUrl = window.location.href;
+			location.href = 'https://example.com/page?tab=1';
+			(detector as any).lastUrl = location.href;
 
 			// Navigate with different query param
-			window.location.href = 'https://example.com/page?tab=2';
+			location.href = 'https://example.com/page?tab=2';
 			(detector as any).checkUrlChange();
 
 			expect(callback).toHaveBeenCalledWith(
@@ -264,11 +253,11 @@ describe('UrlChangeDetector', () => {
 			const callback = vi.fn();
 			detector.onChange(callback);
 
-			window.location.href = 'https://example.com/page#section1';
-			(detector as any).lastUrl = window.location.href;
+			location.href = 'https://example.com/page#section1';
+			(detector as any).lastUrl = location.href;
 
 			// Navigate to different hash
-			window.location.href = 'https://example.com/page#section2';
+			location.href = 'https://example.com/page#section2';
 			(detector as any).checkUrlChange();
 
 			expect(callback).toHaveBeenCalledWith(

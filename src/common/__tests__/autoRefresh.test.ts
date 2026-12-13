@@ -158,11 +158,7 @@ describe('_resolveTabAutoRefresh', () => {
 	});
 
 	it('lets a menu interval win over the rule, with the safe defaults', () => {
-		const settings = _resolveTabAutoRefresh(
-			ruleWithRefresh(),
-			_makeAdhocOverride(url, 60),
-			url
-		);
+		const settings = _resolveTabAutoRefresh(ruleWithRefresh(), _makeAdhocOverride(url, 60), url);
 		expect(settings?.interval_seconds).toBe(60);
 		expect(settings?.only_when_tab_inactive).toBe(true);
 	});
@@ -174,7 +170,9 @@ describe('_resolveTabAutoRefresh', () => {
 	it('drops a menu interval once the tab is on another site', () => {
 		const override = _makeAdhocOverride(url, 30);
 		expect(_resolveTabAutoRefresh(undefined, override, 'https://other.test/')).toBeNull();
-		expect(_resolveTabAutoRefresh(undefined, override, 'https://news.example.com/other')).not.toBeNull();
+		expect(
+			_resolveTabAutoRefresh(undefined, override, 'https://news.example.com/other')
+		).not.toBeNull();
 	});
 
 	it('pausing beats both the rule and a menu interval', () => {

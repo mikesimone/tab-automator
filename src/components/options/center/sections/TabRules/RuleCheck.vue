@@ -102,9 +102,9 @@
 						class="rounded-box border border-base-300 p-3"
 					>
 						<p>
-							✋ <b>{{ pair.specific.name }}</b> is more specific than <b>{{ pair.general.name }}</b
-							>, but moving it above would also change which rule gets pages shared with another
-							rule in between, so it's left for you to sort out.
+							✋ <b>{{ pair.specific.name }}</b> is more specific than
+							<b>{{ pair.general.name }}</b>, but moving it above would also change which rule gets
+							pages shared with another rule in between, so it's left for you to sort out.
 						</p>
 					</div>
 				</div>

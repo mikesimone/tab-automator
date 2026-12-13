@@ -6,7 +6,7 @@
 					v-model="searchQuery"
 					type="text"
 					placeholder="🔍 Search tabs..."
-					class="input input-sm input-bordered w-full pr-8"
+					class="input input-sm w-full pr-8"
 				/>
 				<button
 					v-if="searchQuery"
@@ -87,7 +87,7 @@
 				<div
 					v-for="tab in tabs"
 					:key="tab.id"
-					class="card bg-base-200 shadow-sm hover:shadow-md transition-shadow"
+					class="card bg-base-200 shadow-xs hover:shadow-md transition-shadow"
 				>
 					<div class="card-body p-3">
 						<div class="flex items-start gap-3">
@@ -217,7 +217,7 @@ const groupedByDomain = computed(() => {
 				groups.set(domain, []);
 			}
 			groups.get(domain)!.push(tab);
-		} catch (e) {
+		} catch {
 			// Invalid URL, put in "Unknown" group
 			if (!groups.has('Unknown')) {
 				groups.set('Unknown', []);

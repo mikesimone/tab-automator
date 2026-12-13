@@ -11,7 +11,7 @@
 			<input
 				v-model="testUrl"
 				type="text"
-				class="input input-bordered input-sm w-full"
+				class="input input-sm w-full"
 				placeholder="https://example.com/some/page"
 				spellcheck="false"
 			/>

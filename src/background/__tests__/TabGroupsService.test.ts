@@ -21,7 +21,7 @@ const mockChrome = {
 	},
 };
 
-// @ts-ignore
+// @ts-expect-error test double for a browser global
 global.chrome = mockChrome;
 
 // Mock storage module

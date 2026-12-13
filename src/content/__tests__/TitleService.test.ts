@@ -9,9 +9,9 @@ const mockDocument = {
 	querySelectorAll: vi.fn(),
 };
 
-// @ts-ignore
-global.document = mockDocument as any;
-// @ts-ignore
+// jsdom's document is read-only, so swap it through Vitest.
+vi.stubGlobal('document', mockDocument);
+// @ts-expect-error test double for a browser global
 global.location = { href: 'https://example.com/page' };
 
 describe('TitleService', () => {

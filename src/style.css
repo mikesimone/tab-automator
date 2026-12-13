@@ -1,11 +1,195 @@
+/* Layer order. ta-v4 (daisyui-v4-look.css) sits after DaisyUI inside Tailwind's utilities layer. */
+@layer theme, base, components, utilities, utilities.daisyui, utilities.ta-v4;
 @import url('/fonts/quicksand.css');
+@import 'tailwindcss';
+@import './daisyui-v4-look.css';
 
-@tailwind base;
-@tailwind components;
+/* Tailwind only scans these files for class names. */
+@source './**/*.{vue,js,ts,html}';
 
-.tooltip:before {
-    text-wrap: nowrap;
-    max-width: none !important;
+@plugin 'daisyui' {
+	themes:
+		dim --default,
+		light,
+		dark,
+		cupcake,
+		valentine,
+		halloween;
+	logs: false;
 }
 
-@tailwind utilities;
+@theme {
+	--font-sans: 'Quicksand', ui-sans-serif, system-ui, sans-serif;
+}
+
+/*
+ * Custom themes. The shape values (radius, size, border, depth, noise) are the DaisyUI 4 defaults
+ * these themes were designed with, so they keep the same look under DaisyUI 5.
+ */
+
+/* Pastel purple and pink on a near-black amethyst ground, shared with Chatshot. Danger is a dusty
+   rose rather than red. */
+@plugin 'daisyui/theme' {
+	name: 'amethyst';
+	default: false;
+	prefersdark: false;
+	color-scheme: dark;
+	--color-primary: #c2a0e2;
+	--color-primary-content: #1c1526;
+	--color-secondary: #ff8fd0;
+	--color-secondary-content: #1c1526;
+	--color-accent: #a784c6;
+	--color-accent-content: #1c1526;
+	--color-neutral: #2e2340;
+	--color-neutral-content: #f1e9fa;
+	--color-base-100: #1c1526;
+	--color-base-200: #241b30;
+	--color-base-300: #160f1e;
+	--color-base-content: #f1e9fa;
+	--color-info: #7dd6e8;
+	--color-info-content: #1c1526;
+	--color-success: #a6d2a0;
+	--color-success-content: #1c1526;
+	--color-warning: #e0b066;
+	--color-warning-content: #1c1526;
+	--color-error: #e08bb0;
+	--color-error-content: #1c1526;
+	--radius-selector: 0.5rem;
+	--radius-field: 0.5rem;
+	--radius-box: 1rem;
+	--size-selector: 0.25rem;
+	--size-field: 0.25rem;
+	--border: 1px;
+	--depth: 0;
+	--noise: 0;
+}
+
+@plugin 'daisyui/theme' {
+	name: 'amethyst-light';
+	default: false;
+	prefersdark: false;
+	color-scheme: light;
+	--color-primary: #a784c6;
+	--color-primary-content: #fffbff;
+	--color-secondary: #e0559e;
+	--color-secondary-content: #fffbff;
+	--color-accent: #c2a0e2;
+	--color-accent-content: #2e1a3d;
+	--color-neutral: #2e1a3d;
+	--color-neutral-content: #f6f1fb;
+	--color-base-100: #fffcff;
+	--color-base-200: #f6f1fb;
+	--color-base-300: #eadff4;
+	--color-base-content: #2e1a3d;
+	--color-info: #4fa9c4;
+	--color-info-content: #ffffff;
+	--color-success: #6fae6a;
+	--color-success-content: #ffffff;
+	--color-warning: #cf9a45;
+	--color-warning-content: #2e1a3d;
+	--color-error: #c1567f;
+	--color-error-content: #ffffff;
+	--radius-selector: 0.5rem;
+	--radius-field: 0.5rem;
+	--radius-box: 1rem;
+	--size-selector: 0.25rem;
+	--size-field: 0.25rem;
+	--border: 1px;
+	--depth: 0;
+	--noise: 0;
+}
+
+/* Honey: the original bee-yellow theme. */
+@plugin 'daisyui/theme' {
+	name: 'tabee';
+	default: false;
+	prefersdark: false;
+	color-scheme: dark;
+	--color-primary: #fbbf24;
+	--color-primary-content: #0a0a0a;
+	--color-secondary: #f59e0b;
+	--color-secondary-content: #0a0a0a;
+	--color-accent: #fde047;
+	--color-accent-content: #0a0a0a;
+	--color-neutral: #1f1f1f;
+	--color-neutral-content: #e5e7eb;
+	--color-base-100: #161616;
+	--color-base-200: #141414;
+	--color-base-300: #121212;
+	--color-base-content: #e5e7eb;
+	--color-info: #3b82f6;
+	--color-info-content: #ffffff;
+	--color-success: #10b981;
+	--color-success-content: #ffffff;
+	--color-warning: #f59e0b;
+	--color-warning-content: #0a0a0a;
+	--color-error: #ef4444;
+	--color-error-content: #ffffff;
+	--radius-selector: 0.5rem;
+	--radius-field: 0.5rem;
+	--radius-box: 1rem;
+	--size-selector: 0.25rem;
+	--size-field: 0.25rem;
+	--border: 1px;
+	--depth: 0;
+	--noise: 0;
+}
+
+/*
+ * DaisyUI 5 dropped its form layout classes (form-control, label-text, label-text-alt) and turned
+ * `label` into an inline, muted, no-wrap style. These are the DaisyUI 4 definitions the forms were
+ * built on, as project utilities. `field-label` is the old `label` row. Single-purpose utilities
+ * (text-xs, pt-0, justify-start, ...) still override them.
+ */
+@utility form-control {
+	display: flex;
+	flex-direction: column;
+}
+@utility field-label {
+	display: flex;
+	user-select: none;
+	align-items: center;
+	justify-content: space-between;
+	padding: 0.5rem 0.25rem;
+}
+@utility label-text {
+	font-size: 0.875rem;
+	line-height: 1.25rem;
+	color: var(--color-base-content);
+}
+@utility label-text-alt {
+	font-size: 0.75rem;
+	line-height: 1rem;
+	color: var(--color-base-content);
+}
+
+@layer base {
+	/* Tailwind 3 defaults that Tailwind 4 changed: borders were light gray, buttons showed a
+	   pointer. */
+	*,
+	::after,
+	::before,
+	::backdrop,
+	::file-selector-button {
+		border-color: var(--color-gray-200, currentColor);
+	}
+	button:not(:disabled),
+	[role='button']:not(:disabled) {
+		cursor: pointer;
+	}
+}
+
+.tooltip:before {
+	text-wrap: nowrap;
+	max-width: none !important;
+}
+
+/*
+ * Chrome gives extension pages its own unlayered `body { font-family }`. Unlayered CSS beats
+ * anything in a cascade layer, which is all of Tailwind 4, so the `font-sans` on the options page
+ * body needs an unlayered rule to keep Quicksand. (The side panel body has no font class and has
+ * always used Chrome's font.)
+ */
+body.font-sans {
+	font-family: var(--font-sans);
+}

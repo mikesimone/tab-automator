@@ -8,34 +8,34 @@
 
 	<div class="flex flex-col gap-2 mt-2">
 		<div class="form-control w-full flex-1">
-			<label class="label">
+			<label class="field-label">
 				<span class="label-text text-sm">Title</span>
 			</label>
 			<input
 				ref="currentGroupTitleInput"
 				v-model="currentGroup.title"
-				class="input input-xs input-bordered w-full"
+				class="input input-xs w-full"
 				placeholder="e.g. Google"
 				required
 				type="text"
 				autofocus
 			/>
-			<div v-if="showHelp" class="label opacity-80">You can set a title for your tab</div>
+			<div v-if="showHelp" class="field-label opacity-80">You can set a title for your tab</div>
 		</div>
 
 		<div class="form-control w-full flex-1">
-			<div class="label">
+			<div class="field-label">
 				<span class="label-text text-sm">Color</span>
 			</div>
 			<div class="flex gap-2">
 				<CustomSelect v-model="currentGroup.color" :items="availableGroupColors" />
 			</div>
-			<div v-if="showHelp" class="label">
+			<div v-if="showHelp" class="field-label">
 				<span class="text-xs label-text-alt opacity-80">You can set a color for your group</span>
 			</div>
 
 			<div class="form-control mt-4">
-				<label class="cursor-pointer label">
+				<label class="cursor-pointer field-label">
 					<span class="label-text text-sm">Collapsed</span>
 					<input
 						v-model="currentGroup.collapsed"

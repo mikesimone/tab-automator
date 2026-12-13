@@ -46,14 +46,7 @@ const DEFAULT_SYNC_QUOTA_BYTES = 102400; // chrome.storage.sync.QUOTA_BYTES
 const DEFAULT_SYNC_MAX_ITEMS = 512; // chrome.storage.sync.MAX_ITEMS
 
 export type SyncPushResult =
-	| 'ok'
-	| 'disabled'
-	| 'unchanged'
-	| 'too-large'
-	| 'unavailable'
-	| 'empty'
-	| 'waiting'
-	| 'adopted';
+	'ok' | 'disabled' | 'unchanged' | 'too-large' | 'unavailable' | 'empty' | 'waiting' | 'adopted';
 export type SyncJoinResult = 'joined' | 'adopted' | 'waiting' | 'disabled' | 'unavailable';
 export type SyncPullResult =
 	| { status: 'updated'; data: TabModifierSettings }

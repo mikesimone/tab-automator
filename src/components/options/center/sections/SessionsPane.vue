@@ -12,7 +12,7 @@
 				<input
 					v-model="newName"
 					type="text"
-					class="input input-bordered input-sm w-full mt-2"
+					class="input input-sm w-full mt-2"
 					placeholder="Name (optional), e.g. Quarterly review"
 					@keydown.enter="save('window')"
 				/>

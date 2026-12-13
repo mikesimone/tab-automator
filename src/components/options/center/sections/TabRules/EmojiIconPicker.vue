@@ -33,7 +33,7 @@
 					v-model="searchQuery"
 					type="text"
 					placeholder="Search..."
-					class="input input-xs input-bordered w-full"
+					class="input input-xs w-full"
 					@keydown.escape="isOpen = false"
 				/>
 			</div>
@@ -237,12 +237,12 @@ onUnmounted(() => {
 }
 
 .overflow-y-auto::-webkit-scrollbar-thumb {
-	background: oklch(var(--bc) / 0.2);
+	background: color-mix(in oklab, var(--color-base-content) 20%, transparent);
 	border-radius: 4px;
 }
 
 .overflow-y-auto::-webkit-scrollbar-thumb:hover {
-	background: oklch(var(--bc) / 0.3);
+	background: color-mix(in oklab, var(--color-base-content) 30%, transparent);
 }
 
 /* Tab scrollbar */
@@ -255,7 +255,7 @@ onUnmounted(() => {
 }
 
 .overflow-x-auto::-webkit-scrollbar-thumb {
-	background: oklch(var(--bc) / 0.2);
+	background: color-mix(in oklab, var(--color-base-content) 20%, transparent);
 	border-radius: 2px;
 }
 </style>

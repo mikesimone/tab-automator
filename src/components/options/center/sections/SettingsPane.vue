@@ -63,7 +63,7 @@
 
 				<div v-if="lightweightModeEnabled" class="mt-4">
 					<div class="grid grid-cols-2 gap-4 mb-4">
-						<label class="label cursor-pointer justify-start gap-2">
+						<label class="field-label cursor-pointer justify-start gap-2">
 							<input
 								v-model="lightweightModeApplyToRules"
 								type="checkbox"
@@ -71,7 +71,7 @@
 							/>
 							<span class="label-text text-xs">Apply to Rules</span>
 						</label>
-						<label class="label cursor-pointer justify-start gap-2">
+						<label class="field-label cursor-pointer justify-start gap-2">
 							<input
 								v-model="lightweightModeApplyToTabHive"
 								type="checkbox"
@@ -143,26 +143,26 @@
 						</p>
 
 						<div class="form-control w-full mt-4">
-							<label class="label">
+							<label class="field-label">
 								<span class="label-text">Type</span>
 							</label>
-							<select v-model="newPattern.type" class="select select-bordered select-xs">
+							<select v-model="newPattern.type" class="select select-xs">
 								<option value="domain">Domain (simple matching)</option>
 								<option value="regex">Regex (advanced)</option>
 							</select>
 						</div>
 
 						<div class="form-control w-full mt-4">
-							<label class="label">
+							<label class="field-label">
 								<span class="label-text">Pattern</span>
 							</label>
 							<input
 								v-model="newPattern.pattern"
 								type="text"
 								placeholder="e.g., example.com or ^https://.*\\.example\\.com"
-								class="input input-bordered input-xs w-full"
+								class="input input-xs w-full"
 							/>
-							<label class="label">
+							<label class="field-label">
 								<span class="label-text-alt">
 									{{ newPattern.type === 'domain' ? 'Domain name to match' : 'Regex pattern' }}
 								</span>
@@ -205,7 +205,7 @@
 
 				<div v-if="autoCloseEnabled" class="mt-4">
 					<div class="form-control w-full max-w-xs">
-						<label class="label">
+						<label class="field-label">
 							<span class="label-text text-xs">Close inactive tabs after</span>
 						</label>
 						<div class="flex gap-2 items-center">
@@ -214,11 +214,11 @@
 								type="number"
 								min="1"
 								max="1440"
-								class="input input-bordered input-xs w-24"
+								class="input input-xs w-24"
 							/>
 							<span class="text-xs">minute(s)</span>
 						</div>
-						<label class="label">
+						<label class="field-label">
 							<span class="label-text-alt">Minimum: 1 minute, Maximum: 24 hours (1440 min)</span>
 						</label>
 					</div>
@@ -269,7 +269,7 @@
 										ref="fileInput"
 										type="file"
 										accept=".json"
-										class="file-input file-input-xs file-input-bordered w-full"
+										class="file-input file-input-xs w-full"
 										@change="onFileChanged"
 									/>
 								</label>

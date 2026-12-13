@@ -6,6 +6,22 @@ export type ReleaseNote = {
 // Newest first. Add an entry here for every release that users should hear about.
 export const RELEASES: ReleaseNote[] = [
 	{
+		version: '1.9.0',
+		features: [
+			{
+				emoji: '🧰',
+				title: 'Updated under the hood',
+				description:
+					'Tab Automator now runs on the newest versions of the tools it is built with. Everything should look and work just as before. Behind the scenes this keeps the extension safe and easier to improve.',
+			},
+			{
+				emoji: '📏',
+				title: 'Tidier Pause all rules switch',
+				description: 'On the Rules page, the Pause all rules switch no longer crowds its label.',
+			},
+		],
+	},
+	{
 		version: '1.8.2',
 		features: [
 			{
