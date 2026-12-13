@@ -1,11 +1,34 @@
-# To get started with Dependabot version updates, you'll need to specify which
-# package ecosystems to update and where the package manifests are located.
-# Please see the documentation for all configuration options:
-# https://docs.github.com/code-security/dependabot/dependabot-version-updates/configuration-options-for-the-dependabot.yml-file
-
+# Dependabot opens at most a few grouped PRs a week instead of one PR per package.
+# Docs: https://docs.github.com/code-security/dependabot/dependabot-version-updates/configuration-options-for-the-dependabot.yml-file
 version: 2
 updates:
   - package-ecosystem: 'npm'
     directory: '/'
     schedule:
+      interval: 'weekly'
+      day: 'monday'
+      time: '06:00'
+      timezone: 'America/Los_Angeles'
+    open-pull-requests-limit: 5
+    groups:
+      # Security fixes, all in one PR.
+      npm-security:
+        applies-to: security-updates
+        patterns: ['*']
+      # Routine minor/patch bumps, all in one PR. These should be safe to merge when CI is green.
+      npm-minor-and-patch:
+        applies-to: version-updates
+        update-types: ['minor', 'patch']
+      # Major versions (Tailwind, DaisyUI, Pinia, ESLint, ...) can change the UI or tooling.
+      # One PR so they're visible, but they need a real look before merging.
+      npm-major:
+        applies-to: version-updates
+        update-types: ['major']
+
+  - package-ecosystem: 'github-actions'
+    directory: '/'
+    schedule:
       interval: 'monthly'
+    groups:
+      actions:
+        patterns: ['*']
