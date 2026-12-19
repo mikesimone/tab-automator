@@ -72,7 +72,7 @@ case "$ACTION" in
 		curl -sS --fail-with-body "${AUTH[@]}" -X POST -T "$ZIP" "${API}/upload/v2/${ITEM}:upload"
 		;;
 	publish)
-		curl -sS --fail-with-body "${AUTH[@]}" -X POST "${API}/v2/${ITEM}:publish"
+		curl -sS --fail-with-body "${AUTH[@]}" -X POST -H "Content-Length: 0" "${API}/v2/${ITEM}:publish"
 		;;
 	*)
 		echo "Usage: $0 [status|upload [zip]|publish]" >&2
