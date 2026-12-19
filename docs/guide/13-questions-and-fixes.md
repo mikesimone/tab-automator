@@ -14,7 +14,7 @@ Try these in order:
 
 ## It doesn't work on some pages.
 
-Chrome doesn't let any extension change its own pages: the New Tab page, Settings, the Extensions page, the Chrome Web Store, and anything starting with `chrome://`. Tab Automator can't rename or change those tabs. A few websites also keep changing their own title or icon, and may win out now and then.
+Chrome doesn't let any extension change its own pages: the New Tab page, Settings, the Extensions page, the Chrome Web Store, and anything starting with `chrome://`. Tab Automator can't rename or change those tabs. Some websites keep changing their own title. Tab Automator puts your name back each time, so you may see the site's title flash for a moment. A site that changes its icon over and over may still win now and then.
 
 ## It doesn't work on files on my computer.
 
@@ -40,11 +40,11 @@ Yes. Anything in curly brackets is copied from the page:
 - `{#name}`: the text of the part of the page with that id
 - `{.name}`: the text of the first part of the page with that class
 
-For example, on YouTube, `{.ytd-channel-name a} - {title}` puts the channel name in front of the video title. Finding the right name takes a little web know-how: right-click the text on the page and choose **Inspect** to see it.
+For example, on YouTube, `{.ytd-channel-name a} - {title}` puts the channel name in front of the video title. Finding the right name takes a little web know-how: right-click the text on the page and choose **Inspect** to see it. When that text changes on the page, the tab title changes with it.
 
 ## Will Tab Automator slow down my computer?
 
-It's designed to be light, and it only acts when a page loads or changes its title. If one heavy website feels slow, add it to [Lightweight Mode](11-settings.md#lightweight-mode).
+It's designed to be light, and it only acts when a page loads or changes its title, or when the page text a rule uses changes. If one heavy website feels slow, add it to [Lightweight Mode](11-settings.md#lightweight-mode).
 
 ## What does Tab Automator know about me?
 

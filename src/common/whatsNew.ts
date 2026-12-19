@@ -6,6 +6,17 @@ export type ReleaseNote = {
 // Newest first. Add an entry here for every release that users should hear about.
 export const RELEASES: ReleaseNote[] = [
 	{
+		version: '1.9.1',
+		features: [
+			{
+				emoji: '🏷️',
+				title: 'Your tab names stick',
+				description:
+					"Some sites, such as claude.ai, quietly swap their page title back after Tab Automator renames the tab, so the tab showed the site's own name again. Tab Automator now notices every time a site does this and puts your name back. Rules that use text from the page now also update when that text changes.",
+			},
+		],
+	},
+	{
 		version: '1.9.0',
 		features: [
 			{

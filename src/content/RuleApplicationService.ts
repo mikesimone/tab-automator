@@ -9,7 +9,8 @@ import { IconService } from './IconService';
 export class RuleApplicationService {
 	private titleService: TitleService;
 	private iconService: IconService;
-	private titleObserver: MutationObserver | null = null;
+	private titleObservers: MutationObserver[] = [];
+	private titleCleanups: Array<() => void> = [];
 	private iconObserver: MutationObserver | null = null;
 
 	constructor(titleService: TitleService, iconService: IconService) {
@@ -69,7 +70,12 @@ export class RuleApplicationService {
 	}
 
 	/**
-	 * Applies title rule with MutationObserver for dynamic title changes
+	 * Applies a title rule and keeps it applied while the page changes its own title.
+	 *
+	 * Watches all of <head>, not just the <title> element that exists right now: single-page
+	 * apps (claude.ai, for one) swap in a brand-new <title> element, and an observer on the old
+	 * one never fires again, so the page's title would win. When the rule reads text from the
+	 * page ({selector}), the page body is watched too, so the tab follows that text as it changes.
 	 * @param rule - The rule containing title configuration
 	 */
 	private applyTitleRule(rule: Rule): void {
@@ -79,41 +85,94 @@ export class RuleApplicationService {
 			originalTitleElement = document.createElement('meta');
 			originalTitleElement.setAttribute('name', 'original-tab-modifier-title');
 			originalTitleElement.setAttribute('content', document.title);
-			document.head.appendChild(originalTitleElement);
+			(document.head || document.documentElement).appendChild(originalTitleElement);
 		}
+		const originalMeta = originalTitleElement;
 
-		let originalTitle = originalTitleElement.getAttribute('content') || document.title;
-		document.title = this.titleService.processTitle(location.href, originalTitle, rule);
-
-		// CRITICAL FIX: Disconnect old observer before creating a new one
+		// CRITICAL FIX: Disconnect old observers before creating new ones
 		// This prevents memory leaks and infinite loops on SPAs
-		if (this.titleObserver) {
-			this.titleObserver.disconnect();
-			this.titleObserver = null;
-		}
+		this.stopTitleObservers();
 
-		// Only observe the title element, not the entire document
-		// This drastically reduces the number of mutation callbacks
-		const titleElement = document.querySelector('title');
-		if (!titleElement) return;
+		const normalize = (t: string) => t.replace(/\s+/g, ' ').trim();
+		let lastApplied = '';
+		const apply = () => {
+			const originalTitle = originalMeta.getAttribute('content') || document.title;
+			const next = this.titleService.processTitle(location.href, originalTitle, rule);
+			if (document.title !== normalize(next)) document.title = next;
+			// Read it back: the browser collapses whitespace, and that is what later checks see.
+			lastApplied = document.title;
+		};
+		apply();
 
-		const config = { childList: true, characterData: true, subtree: true };
-		let lastTitle = document.title;
-
-		const callback = () => {
-			if (document.title !== lastTitle) {
-				originalTitleElement!.setAttribute('content', document.title);
-
-				originalTitle = originalTitleElement!.getAttribute('content') || document.title;
-				document.title = this.titleService.processTitle(location.href, originalTitle, rule);
-
-				lastTitle = document.title;
+		// A page that resets its title every time we change it would ping-pong forever.
+		// After 20 rewrites in one second, wait a second before the next one.
+		let windowStart = 0;
+		let rewrites = 0;
+		let deferred: ReturnType<typeof setTimeout> | null = null;
+		const reapply = () => {
+			const now = Date.now();
+			if (now - windowStart > 1000) {
+				windowStart = now;
+				rewrites = 0;
+			}
+			if (++rewrites <= 20) {
+				apply();
+			} else if (!deferred) {
+				deferred = setTimeout(() => {
+					deferred = null;
+					apply();
+				}, 1000);
 			}
 		};
 
-		// Store the observer as an instance variable to reuse/disconnect later
-		this.titleObserver = new MutationObserver(callback);
-		this.titleObserver.observe(titleElement, config);
+		const onHeadChange = () => {
+			const current = document.title;
+			if (current === lastApplied) return; // our own write, or nothing changed
+			// The page set a new title of its own: remember it as the original, then re-apply.
+			originalMeta.setAttribute('content', current);
+			reapply();
+		};
+
+		const headObserver = new MutationObserver(onHeadChange);
+		headObserver.observe(document.head || document.documentElement, {
+			childList: true,
+			characterData: true,
+			subtree: true,
+		});
+		this.titleObservers.push(headObserver);
+		this.titleCleanups.push(() => deferred && clearTimeout(deferred));
+
+		if (this.usesPageText(rule.tab.title) && document.body) {
+			let pending: ReturnType<typeof setTimeout> | null = null;
+			const bodyObserver = new MutationObserver(() => {
+				if (pending) return;
+				pending = setTimeout(() => {
+					pending = null;
+					const originalTitle = originalMeta.getAttribute('content') || document.title;
+					if (
+						normalize(this.titleService.processTitle(location.href, originalTitle, rule)) !==
+						document.title
+					) {
+						reapply();
+					}
+				}, 300);
+			});
+			bodyObserver.observe(document.body, { childList: true, characterData: true, subtree: true });
+			this.titleObservers.push(bodyObserver);
+			this.titleCleanups.push(() => pending && clearTimeout(pending));
+		}
+	}
+
+	/** True when a title template reads text from the page, e.g. {h1} or {.chat-name}. */
+	private usesPageText(template: string): boolean {
+		return (template.match(/\{([^}]+)}/g) || []).some((m) => m !== '{title}');
+	}
+
+	private stopTitleObservers(): void {
+		this.titleObservers.forEach((o) => o.disconnect());
+		this.titleObservers = [];
+		this.titleCleanups.forEach((c) => c());
+		this.titleCleanups = [];
 	}
 
 	/**
