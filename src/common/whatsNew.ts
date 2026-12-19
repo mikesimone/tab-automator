@@ -6,6 +6,17 @@ export type ReleaseNote = {
 // Newest first. Add an entry here for every release that users should hear about.
 export const RELEASES: ReleaseNote[] = [
 	{
+		version: '1.9.2',
+		features: [
+			{
+				emoji: '🧹',
+				title: 'No more {brackets} in tab names',
+				description:
+					"A rule that copies text from the page, like a chat's name, used to show its raw {…} code in the tab until that text appeared. Now the tab keeps the site's own name until the text is there, then switches to it.",
+			},
+		],
+	},
+	{
 		version: '1.9.1',
 		features: [
 			{

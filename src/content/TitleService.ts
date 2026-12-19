@@ -114,7 +114,9 @@ export class TitleService {
 					text = this.getTextBySelector(selector);
 				}
 
-				title = this.updateTitle(title, match, text);
+				// A selector whose element isn't on the page (yet) leaves nothing behind, never the
+				// raw "{selector}" text; RuleApplicationService's body watcher fills it in once the element appears.
+				title = text ? this.updateTitle(title, match, text) : title.replace(match, '');
 			});
 		}
 
@@ -163,6 +165,7 @@ export class TitleService {
 		// Remove unhandled capture groups
 		title = title.replace(/\s*[$@]\d+\s*/g, ' ').trim();
 
-		return title;
+		// Nothing resolved (e.g. a selector-only title on a page without that element): keep the page's own title
+		return title || currentTitle;
 	}
 }

@@ -119,6 +119,56 @@ describe('TitleService', () => {
 		});
 	});
 
+	describe('processTitle with a selector that is not on the page', () => {
+		const ruleWithTitle = (title: string): Rule => ({
+			id: 'test',
+			name: 'Test',
+			detection: 'CONTAINS',
+			url_fragment: 'claude.ai/code',
+			tab: {
+				title,
+				icon: null,
+				muted: false,
+				pinned: false,
+				protected: false,
+				unique: false,
+				title_matcher: null,
+				url_matcher: null,
+			},
+			is_enabled: true,
+		});
+
+		it('keeps the page title instead of showing the raw {selector}', () => {
+			mockDocument.querySelector.mockReturnValue(null);
+			const result = service.processTitle(
+				'https://claude.ai/code',
+				'Claude Code',
+				ruleWithTitle('{span[data-pane-title]}')
+			);
+			expect(result).toBe('Claude Code');
+		});
+
+		it('drops only the missing part of a mixed template', () => {
+			mockDocument.querySelector.mockReturnValue(null);
+			const result = service.processTitle(
+				'https://claude.ai/code',
+				'Claude Code',
+				ruleWithTitle('{span[data-pane-title]} | {title}')
+			);
+			expect(result).toBe('| Claude Code');
+		});
+
+		it('uses the element text once it exists', () => {
+			mockDocument.querySelector.mockReturnValue({ childNodes: [], textContent: '[Anton] Tab-automator-fix' });
+			const result = service.processTitle(
+				'https://claude.ai/code/session_1',
+				'Claude Code',
+				ruleWithTitle('{span[data-pane-title]}')
+			);
+			expect(result).toBe('[Anton] Tab-automator-fix');
+		});
+	});
+
 	describe('processTitle', () => {
 		it('should return title with selector values replaced', () => {
 			const mockElement = {
