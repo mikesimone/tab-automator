@@ -48,7 +48,6 @@
     "tabs",
     "tabGroups",
     "storage",
-    "unlimitedStorage",
     "contextMenus",
     "scripting",
     "sidePanel",
@@ -57,7 +56,8 @@
     "downloads"
   ],
   "host_permissions": [
-    "<all_urls>"
+    "http://*/*",
+    "https://*/*"
   ],
   "commands": {
     "merge-windows": {

@@ -109,8 +109,6 @@
 				>
 					<div class="card-body p-3">
 						<div class="flex items-start gap-3">
-							<HiveThumbnail :tab-id="tab.id" :closed-at="tab.closedAt" />
-
 							<div class="flex-1 min-w-0">
 								<div class="flex items-center gap-1.5">
 									<img
@@ -196,7 +194,6 @@ import {
 	type HiveSort,
 } from '../common/tabHive';
 import type { ClosedTab } from '../common/types';
-import HiveThumbnail from './HiveThumbnail.vue';
 
 const SORT_KEY = 'tab_hive_sort';
 

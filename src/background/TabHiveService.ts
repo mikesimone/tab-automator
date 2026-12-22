@@ -1,16 +1,7 @@
 import type { ClosedTabGroup, Settings } from '../common/types';
 import { _getStorageAsync, _isUrlSkippedBySettings } from '../common/storage';
 import { _loadClosedTabs, _removeClosedTab, _updateClosedTabs } from '../common/tabHive';
-import {
-	_clearThumbs,
-	_deleteThumbs,
-	_getThumb,
-	_hiveThumbKey,
-	_putThumb,
-	_tabThumbKey,
-} from '../common/thumbStore';
 import type { TabGroupsService } from './TabGroupsService';
-import type { ThumbnailService } from './ThumbnailService';
 
 // The name dates from before the rename; keeping it means existing alarms carry on.
 export const AUTO_CLOSE_ALARM = 'tabee-auto-close-checker';
@@ -23,10 +14,10 @@ const CHECK_INTERVAL_MINUTES = 1;
  * closes, which is also how long tab ids stay valid.
  */
 const LAST_USED_PREFIX = 'tab_hive_last_used_';
-const SESSION_STARTED_KEY = 'tab_hive_session_started';
 
-// Icons embedded in the page address can be huge. The list shows a plain icon instead.
-const MAX_ICON_URL_LENGTH = 16_000;
+// The list shares Chrome's 10 MB of local storage with the rules, and has no length limit. Icons
+// embedded in their own address can be many times bigger than the rest of an entry, so leave those out.
+const MAX_ICON_URL_LENGTH = 2_000;
 
 const lastUsedKey = (tabId: number) => `${LAST_USED_PREFIX}${tabId}`;
 
@@ -41,10 +32,7 @@ const isRestorable = (url: string | undefined): url is string =>
 export class TabHiveService {
 	private checking = false;
 
-	constructor(
-		private readonly thumbnails: ThumbnailService,
-		private readonly tabGroups: TabGroupsService
-	) {}
+	constructor(private readonly tabGroups: TabGroupsService) {}
 
 	/**
 	 * Brings the auto-close checker in line with the settings. Safe to call at any time: it runs on
@@ -52,11 +40,7 @@ export class TabHiveService {
 	 */
 	async initialize(): Promise<void> {
 		try {
-			await this.startSession();
-
 			const settings = (await _getStorageAsync())?.settings;
-			if (settings?.tab_hive_thumbnails === false) await this.thumbnails.forgetAll();
-
 			const alarm = await chrome.alarms.get(AUTO_CLOSE_ALARM);
 
 			if (!settings?.auto_close_enabled) {
@@ -74,15 +58,6 @@ export class TabHiveService {
 		} catch (error) {
 			console.error('[Tab Automator] Error starting Tab Hive:', error);
 		}
-	}
-
-	/** Once per browser start: tab ids are new, so pictures of the old open tabs are useless. */
-	private async startSession(): Promise<void> {
-		const session = await chrome.storage.session.get(SESSION_STARTED_KEY);
-		if (session[SESSION_STARTED_KEY]) return;
-
-		await chrome.storage.session.set({ [SESSION_STARTED_KEY]: true });
-		await _clearThumbs('tab').catch(() => {});
 	}
 
 	private async trackOpenTabs({ restart }: { restart: boolean }): Promise<void> {
@@ -110,7 +85,6 @@ export class TabHiveService {
 	 */
 	async removeTab(tabId: number): Promise<void> {
 		await chrome.storage.session.remove(lastUsedKey(tabId));
-		await this.thumbnails.forget(tabId);
 	}
 
 	/**
@@ -118,29 +92,6 @@ export class TabHiveService {
 	 */
 	async stopAutoCloseChecker(): Promise<void> {
 		await chrome.alarms.clear(AUTO_CLOSE_ALARM);
-		await this.thumbnails.forgetAll();
-	}
-
-	/**
-	 * Takes a picture of the page showing in a window, shortly, in case Tab Hive closes it later.
-	 */
-	pictureSoon(windowId: number): void {
-		this.thumbnails.whenSettled(windowId, async (tab) => {
-			const settings = (await _getStorageAsync())?.settings;
-			if (settings?.auto_close_enabled) await this.pictureForLater(tab, settings);
-		});
-	}
-
-	/** Only tabs that auto-close could close are pictured. */
-	private async pictureForLater(tab: chrome.tabs.Tab, settings: Settings): Promise<void> {
-		if (!tab.id) return;
-
-		if (settings.tab_hive_thumbnails === false || !this.canAutoClose(tab, settings)) {
-			await this.thumbnails.forget(tab.id);
-			return;
-		}
-
-		await this.thumbnails.capture(tab);
 	}
 
 	/** False for tabs that are never closed automatically, however long they sit unused. */
@@ -191,20 +142,11 @@ export class TabHiveService {
 
 				await this.saveAndClose(current);
 			}
-
-			await this.refreshPictureInFocusedWindow(settings);
 		} catch (error) {
 			console.error('[Tab Automator] ❌ Error in auto-close checker:', error);
 		} finally {
 			this.checking = false;
 		}
-	}
-
-	/** Keeps the picture of the page being read up to date as the person scrolls and works. */
-	private async refreshPictureInFocusedWindow(settings: Settings): Promise<void> {
-		const window = await chrome.windows.getLastFocused({ populate: true });
-		const tab = window.focused ? window.tabs?.find((t) => t.active) : undefined;
-		if (tab) await this.pictureForLater(tab, settings);
 	}
 
 	/** The tab is only closed once it's safely in the list. */
@@ -247,7 +189,6 @@ export class TabHiveService {
 		if (!tab.id || !isRestorable(tab.url)) return false;
 
 		const { url } = tab;
-		let id: string = crypto.randomUUID();
 
 		try {
 			const urlHash = await this.hashUrl(url);
@@ -258,11 +199,10 @@ export class TabHiveService {
 			await _updateClosedTabs((tabs) => {
 				// A page that's already in the hive moves to the top instead of being listed twice.
 				const existing = tabs.find((t) => t.urlHash === urlHash);
-				id = existing?.id ?? id;
 
 				return [
 					{
-						id,
+						id: existing?.id ?? crypto.randomUUID(),
 						title: tab.title || existing?.title || 'Untitled',
 						url,
 						urlHash,
@@ -278,31 +218,13 @@ export class TabHiveService {
 			return false;
 		}
 
-		await this.keepPicture(tab.id, url, id);
 		return true;
-	}
-
-	/** Moves the picture of an open tab to its entry in the hive. */
-	private async keepPicture(tabId: number, url: string, entryId: string): Promise<void> {
-		try {
-			const thumb = await _getThumb(_tabThumbKey(tabId));
-			// The tab may have gone to another page since the picture was taken.
-			if (thumb?.url === url) await _putThumb(_hiveThumbKey(entryId), thumb);
-			await _deleteThumbs([_tabThumbKey(tabId)]);
-		} catch (error) {
-			console.log('[Tab Automator] Could not keep the page picture:', error);
-		}
 	}
 
 	/**
 	 * Manually send a tab to the hive
 	 */
 	async sendTabToHive(tab: chrome.tabs.Tab): Promise<void> {
-		if (isRestorable(tab.url)) {
-			const settings = (await _getStorageAsync())?.settings;
-			if (settings?.tab_hive_thumbnails !== false) await this.thumbnails.capture(tab);
-		}
-
 		await this.saveAndClose(tab);
 	}
 

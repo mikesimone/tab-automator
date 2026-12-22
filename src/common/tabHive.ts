@@ -1,5 +1,4 @@
 import type { ClosedTab, ClosedTabGroup } from './types.ts';
-import { _clearThumbs, _deleteThumbs, _hiveThumbKey } from './thumbStore.ts';
 
 /**
  * The list of tabs in Tab Hive. It lives in this device's local storage only, apart from the rules
@@ -27,12 +26,10 @@ export async function _updateClosedTabs(change: (tabs: ClosedTab[]) => ClosedTab
 
 export async function _removeClosedTab(id: string): Promise<void> {
 	await _updateClosedTabs((tabs) => tabs.filter((tab) => tab.id !== id));
-	await _deleteThumbs([_hiveThumbKey(id)]).catch(() => {});
 }
 
 export async function _clearClosedTabs(): Promise<void> {
 	await _updateClosedTabs(() => []);
-	await _clearThumbs('hive').catch(() => {});
 }
 
 export type HiveSection = {

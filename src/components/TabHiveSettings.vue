@@ -38,27 +38,6 @@
 						/>
 					</div>
 				</div>
-
-				<div class="grid grid-cols-6 mt-4">
-					<div class="col-span-5">
-						<h3 class="font-bold">Save a picture of each page</h3>
-						<p class="text-sm opacity-70">
-							Shows a small picture next to each tab in the hive, so it's easier to find. While
-							auto-close is on, this keeps one picture of each open tab as you use it. Pictures stay
-							on this computer, and pages on the Reject List are never pictured unless you send them
-							to the hive yourself.
-						</p>
-					</div>
-					<div class="col-span-1 flex justify-end">
-						<input
-							v-model="thumbnailsEnabled"
-							aria-label="Save a picture of each page"
-							class="toggle toggle-xs toggle-primary"
-							type="checkbox"
-							@change="saveSettings"
-						/>
-					</div>
-				</div>
 			</div>
 		</div>
 
@@ -196,7 +175,6 @@ const store = useRulesStore();
 // Settings
 const autoCloseEnabled = ref(false);
 const autoCloseTimeout = ref(30);
-const thumbnailsEnabled = ref(true);
 const rejectList = ref<string[]>([]);
 
 // Modal state
@@ -209,7 +187,6 @@ onMounted(async () => {
 	await store.init();
 	autoCloseEnabled.value = store.settings.auto_close_enabled;
 	autoCloseTimeout.value = store.settings.auto_close_timeout;
-	thumbnailsEnabled.value = store.settings.tab_hive_thumbnails !== false;
 	rejectList.value = [...(store.settings.tab_hive_reject_list || [])];
 });
 
@@ -223,7 +200,6 @@ async function loadRejectList() {
 async function saveSettings() {
 	store.settings.auto_close_enabled = autoCloseEnabled.value;
 	store.settings.auto_close_timeout = autoCloseTimeout.value;
-	store.settings.tab_hive_thumbnails = thumbnailsEnabled.value;
 	await store.save();
 }
 

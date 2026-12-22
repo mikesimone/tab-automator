@@ -19,7 +19,6 @@ import { _applyPausedBadge, _isPaused, _setPaused, PAUSE_STORAGE_KEY } from './c
 import { TabRulesService } from './background/TabRulesService';
 import { TabGroupsService } from './background/TabGroupsService';
 import { AUTO_CLOSE_ALARM, TabHiveService } from './background/TabHiveService';
-import { ThumbnailService } from './background/ThumbnailService';
 import { WindowService } from './background/WindowService';
 import {
 	AUTO_REFRESH_MENU_PAUSE,
@@ -37,8 +36,7 @@ import { AutoRefreshService } from './background/AutoRefreshService';
 // Initialize services (Dependency Injection)
 const tabRulesService = new TabRulesService();
 const tabGroupsService = new TabGroupsService();
-const thumbnailService = new ThumbnailService();
-const tabHiveService = new TabHiveService(thumbnailService, tabGroupsService);
+const tabHiveService = new TabHiveService(tabGroupsService);
 const windowService = new WindowService();
 const contextMenuService = new ContextMenuService();
 const spotSearchService = new SpotSearchService();
@@ -185,18 +183,14 @@ chrome.tabs.onMoved.addListener(async (tabId) => {
  */
 chrome.tabs.onActivated.addListener((activeInfo) => {
 	void tabHiveService.updateTabActivity(activeInfo.tabId);
-	tabHiveService.pictureSoon(activeInfo.windowId);
 });
 
 /**
  * Track tab updates for Tab Hive
  */
-chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
+chrome.tabs.onUpdated.addListener((tabId, changeInfo) => {
 	if (changeInfo.status === 'loading' || changeInfo.url) {
 		void tabHiveService.updateTabActivity(tabId);
-	}
-	if (tab.active && (changeInfo.status === 'complete' || changeInfo.url)) {
-		tabHiveService.pictureSoon(tab.windowId);
 	}
 });
 

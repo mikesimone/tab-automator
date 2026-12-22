@@ -10,9 +10,9 @@ export const RELEASES: ReleaseNote[] = [
 		features: [
 			{
 				emoji: '🍯',
-				title: 'Tab Hive sorts by tab group and shows page pictures',
+				title: 'Tab Hive sorts by tab group',
 				description:
-					'Tabs in Tab Hive are now listed under the tab group they were in, and Restore puts a tab back into its group. Each tab also gets a small picture of the page, so the one you want is easier to spot. Pictures stay on this computer, and you can turn them off in Tab Hive → Settings & Reject List. Prefer the old list? Choose By website.',
+					'Tabs in Tab Hive are now listed under the tab group they were in, and Restore puts a tab back into its group. Prefer the old list? Choose By website.',
 			},
 			{
 				emoji: '♾️',

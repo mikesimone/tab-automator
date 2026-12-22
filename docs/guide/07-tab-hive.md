@@ -31,27 +31,15 @@ The countdown for a tab starts when you leave it, and starts over each time you 
 
 Click the Tab Automator button on your toolbar and choose the **🍯 Tab Hive** tab at the top of the side panel. You'll see every tab that was closed, listed under the tab group it was in, with how long ago it was closed. Tabs that weren't in a group are at the bottom, under **Not in a group**.
 
-![Closed tabs in the side panel, listed by tab group, each with a small picture of the page](images/panel-tab-hive.png)
+![Closed tabs in the side panel, listed by tab group](images/panel-tab-hive.png)
 
 - Click **Restore** to open a tab again. It goes back into its tab group and disappears from the list.
-- Click a **picture** to see it bigger.
 - Want the list sorted by website instead? Change **By tab group** to **By website**.
 - Click the **✕** to remove a tab from the list without opening it.
 - Type in **Search tabs** to find a tab by its name, address, or tab group.
 - Click **Clear All** to empty the list.
 
 The same list is on the settings page under **🍯 Tab Hive → Closed Tabs**. There's no limit: a tab stays in Tab Hive until you restore it or remove it.
-
-## Page pictures
-
-The small pictures help you spot the page you're after. Here's what to know about them:
-
-- **They stay on your computer.** They aren't synced to your other computers, and they aren't in your backups.
-- **They're taken while you're on the page.** Your browser can't take a picture of a tab that isn't showing. So while auto-close is on, Tab Hive keeps one recent picture of each open tab, and throws it away if you close the tab yourself.
-- **Some tabs say "No picture".** That happens if the tab was never opened on screen, or if it was closed before this feature existed.
-- **Private pages:** Tab Hive doesn't take pictures of pinned tabs, incognito tabs, or websites on your Reject List. If you send a Reject List page to Tab Hive yourself, it does get a picture.
-
-To stop taking pictures, go to **🍯 Tab Hive → ⚙️ Settings & Reject List** and turn off **Save a picture of each page**. Pictures already in the list stay until you restore or remove those tabs.
 
 ## The Reject List: websites that are never closed
 

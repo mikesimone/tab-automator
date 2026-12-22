@@ -30,18 +30,17 @@ Everything below is ready to paste. Store images are in `docs/store/`; the zip c
 - **tabs:** Reads each tab's URL and title to match it against the user's rules, then renames, pins, mutes or closes the tab as the rule says.
 - **tabGroups:** Puts matching tabs into the tab groups the user defines in their rules.
 - **storage:** Saves the user's rules and settings locally, and optionally in browser sync when the user turns on Sync Across Devices.
-- **unlimitedStorage:** Tab Hive keeps the user's closed tabs, with a small picture of each page, until the user removes them. This list has no fixed length and is stored only on the user's device.
 - **contextMenus:** Adds right-click actions such as "Rename Tab", "Send to Tab Hive" and "Exclude from Tab Hive".
 - **scripting:** Injects the content script into tabs that were already open when the extension was installed or updated, so rules apply to them without a reload.
 - **sidePanel:** Shows the Tab Hive side panel, which lists auto-closed tabs so the user can restore them, and offers quick rule creation.
 - **bookmarks:** Spot Search (Alt+Shift+E) lets the user search their bookmarks together with open tabs. Bookmarks are read only and never leave the browser.
 - **alarms:** Runs the periodic check that closes tabs left inactive longer than the user's Tab Hive timeout.
 - **downloads:** When the user turns on Auto-Backup, saves a copy of their configuration to the Downloads folder (`tab-automator.auto-backup.json`) after each change.
-- **Host permission (all sites):** Rules can target any website the user chooses, so the content script has to run on any page to change its title and favicon. Tab Hive also takes a small picture of a page so the user can recognize a closed tab, which Chrome only allows with access to all sites. Pictures are stored only on the user's device and are never sent anywhere.
+- **Host permission (http/https on all sites):** Rules can target any website the user chooses, so the content script has to run on any page to change its title and favicon. No page content is collected or sent anywhere.
 
 **Remote code:** No, I am not using remote code.
 
-**Data usage:** leave every data-type box *unchecked*. The extension makes no network requests and sends nothing off the device (Tab Hive's page pictures are stored locally only). Then tick all three certifications (not sold to third parties, not used for unrelated purposes, not used for creditworthiness).
+**Data usage:** leave every data-type box *unchecked*. The extension makes no network requests and collects nothing. Then tick all three certifications (not sold to third parties, not used for unrelated purposes, not used for creditworthiness).
 
 **Privacy policy URL:** not required when no user data is collected. If the form insists, use https://github.com/mikesimone/tab-automator#readme.
 

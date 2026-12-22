@@ -83,7 +83,6 @@ export type Settings = {
 	auto_close_enabled: boolean;
 	auto_close_timeout: number; // en minutes
 	tab_hive_reject_list: string[]; // List of domains to exclude from auto-close
-	tab_hive_thumbnails?: boolean; // Save a small picture of each page; missing = on
 	debug_mode: boolean; // Enable/disable console logs in content script
 	auto_backup_enabled: boolean; // Auto-export a config copy to Downloads on every change
 	sync_enabled: boolean; // Mirror config through chrome.storage.sync for cross-device sync

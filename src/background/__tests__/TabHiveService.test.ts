@@ -1,21 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AUTO_CLOSE_ALARM, TabHiveService } from '../TabHiveService';
 import type { TabGroupsService } from '../TabGroupsService';
-import type { ThumbnailService } from '../ThumbnailService';
 import type { ClosedTab } from '../../common/types';
 
-const thumbs = vi.hoisted(() => new Map<string, unknown>());
 const settings = vi.hoisted(() => ({ current: {} as Record<string, unknown> }));
 
-vi.mock('../../common/thumbStore', () => ({
-	_tabThumbKey: (id: number) => `tab:${id}`,
-	_hiveThumbKey: (id: string) => `hive:${id}`,
-	_getThumb: async (key: string) => thumbs.get(key),
-	_putThumb: async (key: string, thumb: unknown) => void thumbs.set(key, thumb),
-	_deleteThumbs: async (keys: string[]) => keys.forEach((key) => thumbs.delete(key)),
-	_clearThumbs: async (kind: string) =>
-		[...thumbs.keys()].filter((k) => k.startsWith(`${kind}:`)).forEach((k) => thumbs.delete(k)),
-}));
 vi.mock('../../common/storage', async (original) => ({
 	...(await original<typeof import('../../common/storage')>()),
 	_getStorageAsync: async () => ({ rules: [], groups: [], settings: settings.current }),
@@ -38,12 +27,10 @@ let local: ReturnType<typeof fakeArea>;
 let session: ReturnType<typeof fakeArea>;
 let tabs: chrome.tabs.Tab[];
 let alarm: object | undefined;
-let picture: { capture: any; forget: any; forgetAll: any; whenSettled: any };
 let groups: { returnTabToGroup: any };
 
 /** A new instance is what Chrome gives us each time it restarts the background worker. */
-const newWorker = () =>
-	new TabHiveService(picture as unknown as ThumbnailService, groups as unknown as TabGroupsService);
+const newWorker = () => new TabHiveService(groups as unknown as TabGroupsService);
 const addTab = (id: number, url: string, more: Partial<chrome.tabs.Tab> = {}) => {
 	const tab = { id, url, title: `Tab ${id}`, windowId: 1, groupId: -1, ...more };
 	tabs.push(tab as chrome.tabs.Tab);
@@ -53,7 +40,6 @@ const hive = () => (local.data.closed_tabs ?? []) as ClosedTab[];
 
 beforeEach(() => {
 	vi.useFakeTimers({ now: START, toFake: ['Date'] });
-	thumbs.clear();
 	local = fakeArea();
 	session = fakeArea();
 	tabs = [];
@@ -63,7 +49,6 @@ beforeEach(() => {
 		auto_close_timeout: 30,
 		tab_hive_reject_list: [],
 	};
-	picture = { capture: vi.fn(), forget: vi.fn(), forgetAll: vi.fn(), whenSettled: vi.fn() };
 	groups = { returnTabToGroup: vi.fn() };
 
 	let queue: Promise<unknown> = Promise.resolve();
@@ -81,7 +66,6 @@ beforeEach(() => {
 			create: vi.fn(async () => ({ id: 456 })),
 		},
 		tabGroups: { get: vi.fn(async () => ({ title: 'Trip', color: 'green' })) },
-		windows: { getLastFocused: vi.fn(async () => ({ focused: false })) },
 		alarms: {
 			get: vi.fn(async () => alarm),
 			create: vi.fn(async () => void (alarm = {})),
@@ -124,7 +108,6 @@ describe('auto-close', () => {
 		settings.current.auto_close_enabled = false;
 		await newWorker().initialize();
 		expect(chrome.alarms.clear).toHaveBeenCalledWith(AUTO_CLOSE_ALARM);
-		expect(picture.forgetAll).toHaveBeenCalled();
 	});
 
 	it('gives a tab its full time after the person leaves it', async () => {
@@ -199,32 +182,14 @@ describe('saving a tab', () => {
 		expect(hive()).toHaveLength(1);
 		expect(hive()[0]).toMatchObject({ title: 'New', group: { title: 'Trip' } });
 	});
-
-	it('keeps the picture only if it shows the page being saved', async () => {
-		thumbs.set('tab:1', { url: 'https://a.com/' });
-		thumbs.set('tab:2', { url: 'https://b.com/earlier' });
-		await newWorker().saveClosedTab(addTab(1, 'https://a.com/'));
-		await newWorker().saveClosedTab(addTab(2, 'https://b.com/'));
-		const [b, a] = hive();
-		expect([...thumbs.keys()]).toEqual([`hive:${a.id}`]);
-		expect(b.url).toBe('https://b.com/');
-	});
 });
 
 describe('sending a tab by hand', () => {
-	it('takes a picture, saves and closes', async () => {
+	it('saves and closes', async () => {
 		const tab = addTab(1, 'https://example.com/', { active: true });
 		await newWorker().sendTabToHive(tab);
-		expect(picture.capture).toHaveBeenCalledWith(tab);
 		expect(hive()).toHaveLength(1);
 		expect(tabs).toHaveLength(0);
-	});
-
-	it('takes no picture when pictures are off', async () => {
-		settings.current.tab_hive_thumbnails = false;
-		await newWorker().sendTabToHive(addTab(1, 'https://example.com/', { active: true }));
-		expect(picture.capture).not.toHaveBeenCalled();
-		expect(hive()).toHaveLength(1);
 	});
 });
 
@@ -232,13 +197,11 @@ describe('restoring a tab', () => {
 	it('opens it, returns it to its group and drops the entry', async () => {
 		const group = { title: 'Trip', color: 'green' };
 		local.data.closed_tabs = [{ id: 'x', url: 'https://example.com/', group }];
-		thumbs.set('hive:x', {});
 
 		await newWorker().restoreClosedTab('x');
 		expect(chrome.tabs.create).toHaveBeenCalledWith({ url: 'https://example.com/', active: true });
 		expect(groups.returnTabToGroup).toHaveBeenCalledWith(456, group, []);
 		expect(hive()).toHaveLength(0);
-		expect(thumbs.size).toBe(0);
 	});
 
 	it('does nothing for an entry that is gone', async () => {
