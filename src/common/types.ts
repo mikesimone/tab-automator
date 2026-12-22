@@ -58,6 +58,11 @@ export type LightweightModePattern = {
 	enabled: boolean;
 };
 
+export type ClosedTabGroup = {
+	title: string; // Empty for a group the person never named
+	color: string;
+};
+
 export type ClosedTab = {
 	id: string;
 	title: string;
@@ -65,6 +70,7 @@ export type ClosedTab = {
 	urlHash: string; // SHA-256 hash of URL for duplicate detection
 	favIconUrl?: string;
 	closedAt: number; // timestamp
+	group?: ClosedTabGroup; // The tab group it was in; missing if none, or if saved before 1.10.0
 };
 
 export type Settings = {
@@ -77,6 +83,7 @@ export type Settings = {
 	auto_close_enabled: boolean;
 	auto_close_timeout: number; // en minutes
 	tab_hive_reject_list: string[]; // List of domains to exclude from auto-close
+	tab_hive_thumbnails?: boolean; // Save a small picture of each page; missing = on
 	debug_mode: boolean; // Enable/disable console logs in content script
 	auto_backup_enabled: boolean; // Auto-export a config copy to Downloads on every change
 	sync_enabled: boolean; // Mirror config through chrome.storage.sync for cross-device sync

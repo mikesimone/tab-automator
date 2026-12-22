@@ -30,6 +30,7 @@ export function _getDefaultTabModifierSettings(): TabModifierSettings {
 			auto_close_enabled: false,
 			auto_close_timeout: 30, // 30 minutes par défaut
 			tab_hive_reject_list: [],
+			tab_hive_thumbnails: true,
 			debug_mode: false,
 			auto_backup_enabled: false,
 			// On by default: a new device picks up the rules saved in the browser account.

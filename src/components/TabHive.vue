@@ -1,7 +1,7 @@
 <template>
 	<div>
-		<div v-if="closedTabs.length > 0" class="flex items-center gap-2 mb-2">
-			<div class="flex-1 relative">
+		<div v-if="closedTabs.length > 0" class="flex flex-wrap items-center justify-end gap-2 mb-2">
+			<div class="flex-1 basis-60 relative">
 				<input
 					v-model="searchQuery"
 					type="text"
@@ -30,6 +30,15 @@
 					</svg>
 				</button>
 			</div>
+			<select
+				v-model="sortBy"
+				class="select select-sm w-auto flex-shrink-0"
+				aria-label="Sort tabs by"
+				title="Sort tabs by"
+			>
+				<option value="group">By tab group</option>
+				<option value="website">By website</option>
+			</select>
 			<button class="btn btn-xs btn-ghost flex-shrink-0" title="Clear all" @click="clearAllTabs">
 				<svg
 					xmlns="http://www.w3.org/2000/svg"
@@ -75,32 +84,50 @@
 			<p class="text-sm mt-2">Tabs closed automatically will appear here</p>
 		</div>
 
+		<p v-else-if="sections.length === 0" class="text-sm text-center opacity-60 py-8">
+			No tabs match your search
+		</p>
+
 		<div v-else class="space-y-4">
-			<div v-for="[domain, tabs] in groupedByDomain" :key="domain" class="space-y-2">
+			<div v-for="section in sections" :key="section.key" class="space-y-2">
 				<div class="sticky top-0 bg-base-100 z-10 py-2">
-					<h3 class="font-semibold text-sm opacity-70 flex items-center gap-2">
-						{{ domain }}
-						<span class="badge badge-accent badge-sm">{{ tabs.length }}</span>
+					<h3 class="font-semibold text-sm flex items-center gap-2">
+						<span
+							v-if="section.color"
+							class="h-3 w-3 rounded-full flex-shrink-0"
+							:style="{ backgroundColor: _chromeGroupColor(section.color) }"
+						/>
+						<span class="truncate opacity-70" :title="section.title">{{ section.title }}</span>
+						<span class="badge badge-accent badge-sm">{{ section.tabs.length }}</span>
 					</h3>
 				</div>
 
 				<div
-					v-for="tab in tabs"
+					v-for="tab in section.tabs"
 					:key="tab.id"
-					class="card bg-base-200 shadow-xs hover:shadow-md transition-shadow"
+					class="hive-card card bg-base-200 shadow-xs hover:shadow-md transition-shadow"
 				>
 					<div class="card-body p-3">
 						<div class="flex items-start gap-3">
-							<div class="avatar flex-shrink-0">
-								<div class="w-6 h-6 rounded">
+							<HiveThumbnail :tab-id="tab.id" :closed-at="tab.closedAt" />
+
+							<div class="flex-1 min-w-0">
+								<div class="flex items-center gap-1.5">
 									<img
 										v-if="tab.favIconUrl"
 										:src="tab.favIconUrl"
-										:alt="tab.title"
-										class="w-full h-full object-contain"
+										alt=""
+										class="h-4 w-4 flex-shrink-0 object-contain"
 										@error="onImageError"
 									/>
-									<div v-else class="w-full h-full bg-base-300 flex items-center justify-center">
+									<h3 class="flex-1 font-semibold text-sm truncate" :title="tab.title">
+										{{ tab.title }}
+									</h3>
+									<button
+										class="btn btn-xs btn-ghost btn-square flex-shrink-0"
+										title="Remove from list"
+										@click="deleteTab(tab.id)"
+									>
 										<svg
 											xmlns="http://www.w3.org/2000/svg"
 											class="h-4 w-4"
@@ -112,67 +139,40 @@
 												stroke-linecap="round"
 												stroke-linejoin="round"
 												stroke-width="2"
-												d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z"
+												d="M6 18L18 6M6 6l12 12"
 											/>
 										</svg>
-									</div>
+									</button>
 								</div>
-							</div>
-
-							<div class="flex-1 min-w-0">
-								<h3 class="font-semibold text-sm truncate" :title="tab.title">
-									{{ tab.title }}
-								</h3>
 								<p class="text-xs opacity-70 truncate" :title="tab.url">
 									{{ tab.url }}
 								</p>
-								<p class="text-xs opacity-50 mt-1">
-									{{ formatTime(tab.closedAt) }}
-								</p>
-							</div>
-
-							<div class="flex flex-col items-end justify-center gap-1 flex-shrink-0">
-								<button
-									class="btn btn-xs btn-ghost btn-square"
-									title="Remove from list"
-									@click="deleteTab(tab.id)"
-								>
-									<svg
-										xmlns="http://www.w3.org/2000/svg"
-										class="h-4 w-4"
-										fill="none"
-										viewBox="0 0 24 24"
-										stroke="currentColor"
+								<div class="flex items-center justify-between gap-2 mt-1">
+									<p class="text-xs opacity-50 truncate">
+										{{ formatTime(tab.closedAt) }}
+									</p>
+									<button
+										class="btn btn-xs btn-neutral flex items-center flex-shrink-0"
+										title="Restore tab"
+										@click="restoreTab(tab.id)"
 									>
-										<path
-											stroke-linecap="round"
-											stroke-linejoin="round"
-											stroke-width="2"
-											d="M6 18L18 6M6 6l12 12"
-										/>
-									</svg>
-								</button>
-								<button
-									class="btn btn-xs btn-neutral flex items-center"
-									title="Restore tab"
-									@click="restoreTab(tab.id)"
-								>
-									<svg
-										xmlns="http://www.w3.org/2000/svg"
-										fill="none"
-										viewBox="0 0 24 24"
-										stroke-width="1.5"
-										stroke="currentColor"
-										class="size-4"
-									>
-										<path
-											stroke-linecap="round"
-											stroke-linejoin="round"
-											d="M19.5 14.25v-2.625a3.375 3.375 0 0 0-3.375-3.375h-1.5A1.125 1.125 0 0 1 13.5 7.125v-1.5a3.375 3.375 0 0 0-3.375-3.375H8.25m6.75 12-3-3m0 0-3 3m3-3v6m-1.5-15H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 0 0-9-9Z"
-										/>
-									</svg>
-									Restore
-								</button>
+										<svg
+											xmlns="http://www.w3.org/2000/svg"
+											fill="none"
+											viewBox="0 0 24 24"
+											stroke-width="1.5"
+											stroke="currentColor"
+											class="size-4"
+										>
+											<path
+												stroke-linecap="round"
+												stroke-linejoin="round"
+												d="M19.5 14.25v-2.625a3.375 3.375 0 0 0-3.375-3.375h-1.5A1.125 1.125 0 0 1 13.5 7.125v-1.5a3.375 3.375 0 0 0-3.375-3.375H8.25m6.75 12-3-3m0 0-3 3m3-3v6m-1.5-15H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 0 0-9-9Z"
+											/>
+										</svg>
+										Restore
+									</button>
+								</div>
 							</div>
 						</div>
 					</div>
@@ -183,60 +183,38 @@
 </template>
 
 <script lang="ts" setup>
-import { computed, onMounted, ref } from 'vue';
-import { ClosedTab } from '../common/types';
+import { computed, onMounted, onUnmounted, ref, shallowRef, watch } from 'vue';
+import { _chromeGroupColor } from '../common/helpers';
+import {
+	_clearClosedTabs,
+	_loadClosedTabs,
+	_removeClosedTab,
+	_searchClosedTabs,
+	_sectionsByGroup,
+	_sectionsByWebsite,
+	CLOSED_TABS_KEY,
+	type HiveSort,
+} from '../common/tabHive';
+import type { ClosedTab } from '../common/types';
+import HiveThumbnail from './HiveThumbnail.vue';
 
-const CLOSED_TABS_STORAGE_KEY = 'closed_tabs';
+const SORT_KEY = 'tab_hive_sort';
 
-const closedTabs = ref<ClosedTab[]>([]);
+const closedTabs = shallowRef<ClosedTab[]>([]);
 const loading = ref(true);
 const searchQuery = ref('');
+const sortBy = ref<HiveSort>(localStorage.getItem(SORT_KEY) === 'website' ? 'website' : 'group');
 
-// Filter tabs based on search query
-const filteredTabs = computed(() => {
-	if (!searchQuery.value.trim()) {
-		return closedTabs.value;
-	}
+watch(sortBy, (value) => localStorage.setItem(SORT_KEY, value));
 
-	const query = searchQuery.value.toLowerCase();
-	return closedTabs.value.filter(
-		(tab) => tab.title.toLowerCase().includes(query) || tab.url.toLowerCase().includes(query)
-	);
-});
-
-// Group tabs by domain
-const groupedByDomain = computed(() => {
-	const groups = new Map<string, ClosedTab[]>();
-
-	for (const tab of filteredTabs.value) {
-		try {
-			const url = new URL(tab.url);
-			const domain = url.hostname || 'Unknown';
-
-			if (!groups.has(domain)) {
-				groups.set(domain, []);
-			}
-			groups.get(domain)!.push(tab);
-		} catch {
-			// Invalid URL, put in "Unknown" group
-			if (!groups.has('Unknown')) {
-				groups.set('Unknown', []);
-			}
-			groups.get('Unknown')!.push(tab);
-		}
-	}
-
-	// Sort domains alphabetically
-	const sortedGroups = new Map([...groups.entries()].sort((a, b) => a[0].localeCompare(b[0])));
-
-	return sortedGroups;
+const sections = computed(() => {
+	const tabs = _searchClosedTabs(closedTabs.value, searchQuery.value);
+	return sortBy.value === 'website' ? _sectionsByWebsite(tabs) : _sectionsByGroup(tabs);
 });
 
 async function loadClosedTabs() {
-	loading.value = true;
 	try {
-		const result = await chrome.storage.local.get(CLOSED_TABS_STORAGE_KEY);
-		closedTabs.value = result[CLOSED_TABS_STORAGE_KEY] || [];
+		closedTabs.value = await _loadClosedTabs();
 	} catch (error) {
 		console.error('Failed to load closed tabs:', error);
 	} finally {
@@ -244,16 +222,10 @@ async function loadClosedTabs() {
 	}
 }
 
+// The list reloads by itself after each of these, through the storage listener below.
 async function restoreTab(tabId: string) {
 	try {
-		// Send message to background script to restore the tab
-		await chrome.runtime.sendMessage({
-			action: 'restoreClosedTab',
-			tabId: tabId,
-		});
-
-		// Reload the list
-		await loadClosedTabs();
+		await chrome.runtime.sendMessage({ action: 'restoreClosedTab', tabId });
 	} catch (error) {
 		console.error('Failed to restore tab:', error);
 	}
@@ -261,15 +233,7 @@ async function restoreTab(tabId: string) {
 
 async function deleteTab(tabId: string) {
 	try {
-		const result = await chrome.storage.local.get(CLOSED_TABS_STORAGE_KEY);
-		const tabs = result[CLOSED_TABS_STORAGE_KEY] || [];
-		const filteredTabs = tabs.filter((t: ClosedTab) => t.id !== tabId);
-
-		await chrome.storage.local.set({
-			[CLOSED_TABS_STORAGE_KEY]: filteredTabs,
-		});
-
-		await loadClosedTabs();
+		await _removeClosedTab(tabId);
 	} catch (error) {
 		console.error('Failed to delete tab:', error);
 	}
@@ -281,11 +245,7 @@ async function clearAllTabs() {
 	}
 
 	try {
-		await chrome.storage.local.set({
-			[CLOSED_TABS_STORAGE_KEY]: [],
-		});
-
-		await loadClosedTabs();
+		await _clearClosedTabs();
 	} catch (error) {
 		console.error('Failed to clear tabs:', error);
 	}
@@ -316,18 +276,22 @@ function onImageError(event: Event) {
 	img.style.display = 'none';
 }
 
-// Listen for storage changes to update the list in real-time
-chrome.storage.local.onChanged.addListener(
-	(changes: { [key: string]: chrome.storage.StorageChange }) => {
-		if (changes[CLOSED_TABS_STORAGE_KEY]) {
-			loadClosedTabs();
-		}
-	}
-);
+const onStorageChanged = (changes: { [key: string]: chrome.storage.StorageChange }) => {
+	if (changes[CLOSED_TABS_KEY]) void loadClosedTabs();
+};
 
 onMounted(() => {
-	loadClosedTabs();
+	chrome.storage.local.onChanged.addListener(onStorageChanged);
+	void loadClosedTabs();
 });
+
+onUnmounted(() => chrome.storage.local.onChanged.removeListener(onStorageChanged));
 </script>
 
-<style scoped></style>
+<style scoped>
+/* The list has no length limit, so the browser skips drawing cards that are off screen. */
+.hive-card {
+	content-visibility: auto;
+	contain-intrinsic-size: auto 90px;
+}
+</style>

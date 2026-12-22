@@ -1,4 +1,4 @@
-import { Group, Rule, TabModifierSettings } from '../common/types';
+import { ClosedTabGroup, Group, Rule, TabModifierSettings } from '../common/types';
 import { _getStorageAsync } from '../common/storage';
 
 // Retry only the transient "user may be dragging a tab" error, a few times with backoff.
@@ -144,9 +144,20 @@ export class TabGroupsService {
 
 		if (!tmGroup) return;
 
-		const tabId = tab.id;
-		const ourTitles = new Set(tabModifier.groups.map((g) => g.title));
-		const run = this.queue.then(() => this.groupTab(tabId, tmGroup, ourTitles));
+		await this.enqueueGrouping(tab.id, tmGroup, tabModifier.groups);
+	}
+
+	/**
+	 * Puts a tab restored from Tab Hive back into the group it was in, in the tab's own window.
+	 * The group is made again if it's gone.
+	 */
+	async returnTabToGroup(tabId: number, group: ClosedTabGroup, ourGroups: Group[]): Promise<void> {
+		await this.enqueueGrouping(tabId, { id: '', collapsed: false, ...group }, ourGroups);
+	}
+
+	private async enqueueGrouping(tabId: number, group: Group, ourGroups: Group[]): Promise<void> {
+		const ourTitles = new Set(ourGroups.map((g) => g.title));
+		const run = this.queue.then(() => this.groupTab(tabId, group, ourTitles));
 		this.queue = run.catch(() => undefined);
 
 		await run;

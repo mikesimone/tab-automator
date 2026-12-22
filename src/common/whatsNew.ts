@@ -6,6 +6,28 @@ export type ReleaseNote = {
 // Newest first. Add an entry here for every release that users should hear about.
 export const RELEASES: ReleaseNote[] = [
 	{
+		version: '1.10.0',
+		features: [
+			{
+				emoji: '🍯',
+				title: 'Tab Hive sorts by tab group and shows page pictures',
+				description:
+					'Tabs in Tab Hive are now listed under the tab group they were in, and Restore puts a tab back into its group. Each tab also gets a small picture of the page, so the one you want is easier to spot. Pictures stay on this computer, and you can turn them off in Tab Hive → Settings & Reject List. Prefer the old list? Choose By website.',
+			},
+			{
+				emoji: '♾️',
+				title: 'No more 100-tab limit',
+				description: 'Tab Hive keeps every tab until you restore it or remove it.',
+			},
+			{
+				emoji: '⏲️',
+				title: 'Auto-close now closes tabs on time',
+				description:
+					"If you have auto-close on, expect it to start closing tabs it used to miss. The timers kept starting over, so tabs could stay open long past the time you set. Tabs are now closed only after they're safely in the list, tabs you skip in Lightweight Mode are left alone, and turning auto-close on works right away.",
+			},
+		],
+	},
+	{
 		version: '1.9.2',
 		features: [
 			{

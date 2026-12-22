@@ -26,7 +26,8 @@ Make a rule like "every tab from these sites gets this title, this icon, and goe
 
 🍯 Tab Hive: close tabs you've forgotten about
 - Automatically close tabs you haven't used for a while
-- Find and reopen them from the side panel, grouped by site
+- Find them in the side panel, sorted by tab group, each with a small picture of the page
+- Reopen any of them with one click, back in the group it came from
 
 🪟 Windows and sessions
 - Presenting? Move a group of tabs to its own window so your audience sees only those (Alt+Shift+M)

@@ -1,107 +1,157 @@
-import { _getStorageAsync } from '../common/storage';
+import type { ClosedTabGroup, Settings } from '../common/types';
+import { _getStorageAsync, _isUrlSkippedBySettings } from '../common/storage';
+import { _loadClosedTabs, _removeClosedTab, _updateClosedTabs } from '../common/tabHive';
+import {
+	_clearThumbs,
+	_deleteThumbs,
+	_getThumb,
+	_hiveThumbKey,
+	_putThumb,
+	_tabThumbKey,
+} from '../common/thumbStore';
+import type { TabGroupsService } from './TabGroupsService';
+import type { ThumbnailService } from './ThumbnailService';
+
+// The name dates from before the rename; keeping it means existing alarms carry on.
+export const AUTO_CLOSE_ALARM = 'tabee-auto-close-checker';
+const CHECK_INTERVAL_MINUTES = 1;
 
 /**
- * Interface for tab activity tracking
+ * When each open tab was last used, one entry per tab. This is in session storage because Chrome
+ * shuts the background worker down after about 30 seconds without events: anything kept in a
+ * variable is lost, and the idle time would start over. Session storage lasts until the browser
+ * closes, which is also how long tab ids stay valid.
  */
-interface TabActivity {
-	tabId: number;
-	lastActiveTime: number;
-}
+const LAST_USED_PREFIX = 'tab_hive_last_used_';
+const SESSION_STARTED_KEY = 'tab_hive_session_started';
+
+// Icons embedded in the page address can be huge. The list shows a plain icon instead.
+const MAX_ICON_URL_LENGTH = 16_000;
+
+const lastUsedKey = (tabId: number) => `${LAST_USED_PREFIX}${tabId}`;
+
+/** Only these can be opened again later. Browser pages and other extensions' pages can't. */
+const isRestorable = (url: string | undefined): url is string =>
+	!!url && /^(https?|file):/i.test(url);
 
 /**
  * Service responsible for Tab Hive (auto-close inactive tabs)
  * Single Responsibility: Manage tab hive operations
  */
 export class TabHiveService {
-	private static readonly CLOSED_TABS_STORAGE_KEY = 'closed_tabs';
-	private static readonly MAX_CLOSED_TABS = 100;
-	private static readonly CHECK_INTERVAL_MINUTES = 1; // Check every 1 minute
-	private static readonly ALARM_NAME = 'tabee-auto-close-checker';
+	private checking = false;
 
-	private tabActivityMap = new Map<number, TabActivity>();
+	constructor(
+		private readonly thumbnails: ThumbnailService,
+		private readonly tabGroups: TabGroupsService
+	) {}
 
 	/**
-	 * Initialize auto-close tracking
+	 * Brings the auto-close checker in line with the settings. Safe to call at any time: it runs on
+	 * every worker start and every settings change, and never resets a running countdown.
 	 */
 	async initialize(): Promise<void> {
-		console.log('[Tab Automator] 🍯 Initializing auto-close tracking...');
+		try {
+			await this.startSession();
 
-		const settings = await _getStorageAsync();
-		if (!settings?.settings.auto_close_enabled) {
-			console.log('[Tab Automator] Auto-close is disabled, skipping initialization');
-			return;
+			const settings = (await _getStorageAsync())?.settings;
+			if (settings?.tab_hive_thumbnails === false) await this.thumbnails.forgetAll();
+
+			const alarm = await chrome.alarms.get(AUTO_CLOSE_ALARM);
+
+			if (!settings?.auto_close_enabled) {
+				if (alarm) await this.stopAutoCloseChecker();
+				return;
+			}
+
+			// No alarm means auto-close was just switched on, so every countdown starts now.
+			await this.trackOpenTabs({ restart: !alarm });
+
+			// Creating the alarm again would push the next check back every time the worker starts.
+			if (!alarm) {
+				await chrome.alarms.create(AUTO_CLOSE_ALARM, { periodInMinutes: CHECK_INTERVAL_MINUTES });
+			}
+		} catch (error) {
+			console.error('[Tab Automator] Error starting Tab Hive:', error);
 		}
+	}
 
-		console.log(
-			`[Tab Automator] Auto-close enabled with timeout: ${settings.settings.auto_close_timeout} minutes`
-		);
+	/** Once per browser start: tab ids are new, so pictures of the old open tabs are useless. */
+	private async startSession(): Promise<void> {
+		const session = await chrome.storage.session.get(SESSION_STARTED_KEY);
+		if (session[SESSION_STARTED_KEY]) return;
 
-		// Get all existing tabs and mark them as active
+		await chrome.storage.session.set({ [SESSION_STARTED_KEY]: true });
+		await _clearThumbs('tab').catch(() => {});
+	}
+
+	private async trackOpenTabs({ restart }: { restart: boolean }): Promise<void> {
 		const tabs = await chrome.tabs.query({});
+		const known = restart ? {} : await chrome.storage.session.get(null);
 		const now = Date.now();
-
-		console.log(`[Tab Automator] Tracking ${tabs.length} existing tabs`);
+		const added: Record<string, number> = {};
 
 		for (const tab of tabs) {
-			if (tab.id) {
-				this.tabActivityMap.set(tab.id, {
-					tabId: tab.id,
-					lastActiveTime: now,
-				});
-			}
+			if (tab.id && known[lastUsedKey(tab.id)] === undefined) added[lastUsedKey(tab.id)] = now;
 		}
 
-		// Start the auto-close checker
-		this.startAutoCloseChecker();
+		await chrome.storage.session.set(added);
 	}
 
 	/**
 	 * Update tab activity timestamp
 	 */
-	updateTabActivity(tabId: number): void {
-		const now = Date.now();
-		this.tabActivityMap.set(tabId, {
-			tabId: tabId,
-			lastActiveTime: now,
-		});
+	async updateTabActivity(tabId: number): Promise<void> {
+		await chrome.storage.session.set({ [lastUsedKey(tabId)]: Date.now() });
 	}
 
 	/**
 	 * Remove tab from tracking
 	 */
-	removeTab(tabId: number): void {
-		this.tabActivityMap.delete(tabId);
-	}
-
-	/**
-	 * Start the periodic checker for inactive tabs
-	 * Uses chrome.alarms API which works reliably in service workers
-	 */
-	private async startAutoCloseChecker(): Promise<void> {
-		console.log(
-			'[Tab Automator] 🍯 Starting auto-close checker using chrome.alarms (runs every minute)'
-		);
-
-		// Clear existing alarm if any
-		await chrome.alarms.clear(TabHiveService.ALARM_NAME);
-
-		// Create a repeating alarm that fires every minute
-		await chrome.alarms.create(TabHiveService.ALARM_NAME, {
-			periodInMinutes: TabHiveService.CHECK_INTERVAL_MINUTES,
-			delayInMinutes: TabHiveService.CHECK_INTERVAL_MINUTES, // First check after 1 minute
-		});
-
-		console.log('[Tab Automator] Auto-close checker alarm created successfully');
+	async removeTab(tabId: number): Promise<void> {
+		await chrome.storage.session.remove(lastUsedKey(tabId));
+		await this.thumbnails.forget(tabId);
 	}
 
 	/**
 	 * Stop the auto-close checker
 	 */
 	async stopAutoCloseChecker(): Promise<void> {
-		console.log('[Tab Automator] 🍯 Auto-close disabled via settings, stopping checker...');
-		await chrome.alarms.clear(TabHiveService.ALARM_NAME);
-		// Clear the tracking map
-		this.tabActivityMap.clear();
+		await chrome.alarms.clear(AUTO_CLOSE_ALARM);
+		await this.thumbnails.forgetAll();
+	}
+
+	/**
+	 * Takes a picture of the page showing in a window, shortly, in case Tab Hive closes it later.
+	 */
+	pictureSoon(windowId: number): void {
+		this.thumbnails.whenSettled(windowId, async (tab) => {
+			const settings = (await _getStorageAsync())?.settings;
+			if (settings?.auto_close_enabled) await this.pictureForLater(tab, settings);
+		});
+	}
+
+	/** Only tabs that auto-close could close are pictured. */
+	private async pictureForLater(tab: chrome.tabs.Tab, settings: Settings): Promise<void> {
+		if (!tab.id) return;
+
+		if (settings.tab_hive_thumbnails === false || !this.canAutoClose(tab, settings)) {
+			await this.thumbnails.forget(tab.id);
+			return;
+		}
+
+		await this.thumbnails.capture(tab);
+	}
+
+	/** False for tabs that are never closed automatically, however long they sit unused. */
+	private canAutoClose(tab: chrome.tabs.Tab, settings: Settings): boolean {
+		if (tab.pinned || !isRestorable(tab.url)) return false;
+		if (this.isTabInRejectList(tab.url, settings.tab_hive_reject_list)) return false;
+
+		return !(
+			settings.lightweight_mode_apply_to_tab_hive !== false &&
+			_isUrlSkippedBySettings(settings, tab.url)
+		);
 	}
 
 	/**
@@ -109,97 +159,62 @@ export class TabHiveService {
 	 * This method is called by the chrome.alarms listener
 	 */
 	async checkAndCloseInactiveTabs(): Promise<void> {
-		try {
-			console.log('[Tab Automator] 🍯 Running auto-close check...');
+		if (this.checking) return;
+		this.checking = true;
 
-			const settings = await _getStorageAsync();
-			if (!settings?.settings.auto_close_enabled) {
-				console.log('[Tab Automator] Auto-close disabled, stopping checker');
-				this.stopAutoCloseChecker();
+		try {
+			const settings = (await _getStorageAsync())?.settings;
+			if (!settings?.auto_close_enabled) {
+				await this.stopAutoCloseChecker();
 				return;
 			}
 
-			const timeoutMs = settings.settings.auto_close_timeout * 60 * 1000;
-			const now = Date.now();
+			const timeoutMs = settings.auto_close_timeout * 60 * 1000;
+			const tabs = await chrome.tabs.query({});
+			const lastUsed = await chrome.storage.session.get(null);
 
-			// Get all tabs
-			const allTabs = await chrome.tabs.query({});
-			console.log(
-				`[Tab Automator] Checking ${allTabs.length} tabs (timeout: ${settings.settings.auto_close_timeout} minutes)`
-			);
+			for (const tab of tabs) {
+				if (!tab.id) continue;
 
-			let candidatesCount = 0;
-			let closedCount = 0;
-
-			for (const tab of allTabs) {
-				if (!tab.id || !tab.url) continue;
-
-				// Skip pinned tabs
-				if (tab.pinned) {
-					console.log(`[Tab Automator] Skipping pinned tab: ${tab.title}`);
+				// A tab counts as used for as long as it's showing, not just when it was opened.
+				const since = lastUsed[lastUsedKey(tab.id)];
+				if (tab.active || since === undefined) {
+					await this.updateTabActivity(tab.id);
 					continue;
 				}
 
-				// Skip active tab
-				if (tab.active) {
-					console.log(`[Tab Automator] Skipping active tab: ${tab.title}`);
-					continue;
-				}
+				if (Date.now() - since < timeoutMs || !this.canAutoClose(tab, settings)) continue;
 
-				// Check if tab is in reject list
-				if (this.isTabInRejectList(tab.url, settings.settings.tab_hive_reject_list)) {
-					console.log(`[Tab Automator] 🚫 Skipping tab in reject list: ${tab.title} (${tab.url})`);
-					continue;
-				}
+				// Closing the tabs before this one takes time; the person may have opened this one.
+				const current = await chrome.tabs.get(tab.id).catch(() => undefined);
+				if (!current || current.active) continue;
 
-				// Get activity info
-				const activity = this.tabActivityMap.get(tab.id);
-				if (!activity) {
-					// Tab not tracked yet, add it
-					console.log(`[Tab Automator] New untracked tab found, adding to tracking: ${tab.title}`);
-					this.tabActivityMap.set(tab.id, {
-						tabId: tab.id,
-						lastActiveTime: now,
-					});
-					continue;
-				}
-
-				// Check if tab is inactive for too long
-				const inactiveTime = now - activity.lastActiveTime;
-				const inactiveMinutes = Math.round(inactiveTime / 60000);
-
-				if (inactiveTime >= timeoutMs) {
-					candidatesCount++;
-					console.log(
-						`[Tab Automator] 🍯 Tab eligible for auto-close: "${tab.title}" (inactive for ${inactiveMinutes} minutes)`
-					);
-
-					// Save tab info before closing
-					await this.saveClosedTab(tab);
-
-					// Close the tab
-					try {
-						await chrome.tabs.remove(tab.id);
-						closedCount++;
-						console.log(
-							`[Tab Automator] ✅ Auto-closed inactive tab: ${tab.title} (inactive for ${inactiveMinutes} minutes)`
-						);
-					} catch (error) {
-						console.error(`[Tab Automator] ❌ Error closing tab ${tab.id}:`, error);
-					}
-				} else {
-					const remainingMinutes = Math.round((timeoutMs - inactiveTime) / 60000);
-					console.log(
-						`[Tab Automator] Tab "${tab.title}" inactive for ${inactiveMinutes}min, will close in ${remainingMinutes}min`
-					);
-				}
+				await this.saveAndClose(current);
 			}
 
-			console.log(
-				`[Tab Automator] 🍯 Auto-close check complete: ${closedCount} tabs closed out of ${candidatesCount} candidates`
-			);
+			await this.refreshPictureInFocusedWindow(settings);
 		} catch (error) {
 			console.error('[Tab Automator] ❌ Error in auto-close checker:', error);
+		} finally {
+			this.checking = false;
+		}
+	}
+
+	/** Keeps the picture of the page being read up to date as the person scrolls and works. */
+	private async refreshPictureInFocusedWindow(settings: Settings): Promise<void> {
+		const window = await chrome.windows.getLastFocused({ populate: true });
+		const tab = window.focused ? window.tabs?.find((t) => t.active) : undefined;
+		if (tab) await this.pictureForLater(tab, settings);
+	}
+
+	/** The tab is only closed once it's safely in the list. */
+	private async saveAndClose(tab: chrome.tabs.Tab): Promise<void> {
+		if (!tab.id || !(await this.saveClosedTab(tab))) return;
+
+		try {
+			await chrome.tabs.remove(tab.id);
+		} catch (error) {
+			console.error(`[Tab Automator] ❌ Error closing tab ${tab.id}:`, error);
 		}
 	}
 
@@ -214,64 +229,68 @@ export class TabHiveService {
 		return hashArray.map((b) => b.toString(16).padStart(2, '0')).join('');
 	}
 
-	/**
-	 * Save a closed tab to history
-	 */
-	async saveClosedTab(tab: chrome.tabs.Tab): Promise<void> {
-		if (!tab.url || !tab.id) return;
-
-		// Don't save chrome:// URLs
-		if (tab.url.startsWith('chrome://') || tab.url.startsWith('chrome-extension://')) {
-			return;
-		}
+	private async groupOf(tab: chrome.tabs.Tab): Promise<ClosedTabGroup | undefined> {
+		if (tab.groupId === undefined || tab.groupId === -1) return undefined;
 
 		try {
-			// Generate hash for the URL
-			const urlHash = await this.hashUrl(tab.url);
+			const group = await chrome.tabGroups.get(tab.groupId);
+			return { title: group.title ?? '', color: group.color };
+		} catch {
+			return undefined; // The group just went away.
+		}
+	}
 
-			// Get existing closed tabs
-			const result = await chrome.storage.local.get(TabHiveService.CLOSED_TABS_STORAGE_KEY);
-			let closedTabs = result[TabHiveService.CLOSED_TABS_STORAGE_KEY] || [];
+	/**
+	 * Save a tab to the hive. Returns false, leaving the list as it was, if it can't be saved.
+	 */
+	async saveClosedTab(tab: chrome.tabs.Tab): Promise<boolean> {
+		if (!tab.id || !isRestorable(tab.url)) return false;
 
-			// Check if this URL already exists in the hive
-			const existingIndex = closedTabs.findIndex((t: any) => t.urlHash === urlHash);
-			if (existingIndex !== -1) {
-				console.log(`[Tab Automator] 🍯 Tab already in hive, updating timestamp: ${tab.title}`);
-				// Update the existing entry with new timestamp and move to beginning
-				const existingTab = closedTabs[existingIndex];
-				closedTabs.splice(existingIndex, 1);
-				closedTabs.unshift({
-					...existingTab,
-					title: tab.title || existingTab.title, // Update title if changed
-					favIconUrl: tab.favIconUrl || existingTab.favIconUrl, // Update favicon
-					closedAt: Date.now(), // Update timestamp
-				});
-			} else {
-				// Add new tab at the beginning
-				const closedTab = {
-					id: crypto.randomUUID(),
-					title: tab.title || 'Untitled',
-					url: tab.url,
-					urlHash: urlHash, // Store hash for duplicate detection
-					favIconUrl: tab.favIconUrl,
-					closedAt: Date.now(),
-				};
-				closedTabs.unshift(closedTab);
-			}
+		const { url } = tab;
+		let id: string = crypto.randomUUID();
 
-			// Keep only the last MAX_CLOSED_TABS
-			if (closedTabs.length > TabHiveService.MAX_CLOSED_TABS) {
-				closedTabs = closedTabs.slice(0, TabHiveService.MAX_CLOSED_TABS);
-			}
+		try {
+			const urlHash = await this.hashUrl(url);
+			const group = await this.groupOf(tab);
+			const icon =
+				tab.favIconUrl && tab.favIconUrl.length <= MAX_ICON_URL_LENGTH ? tab.favIconUrl : undefined;
 
-			// Save back to storage
-			await chrome.storage.local.set({
-				[TabHiveService.CLOSED_TABS_STORAGE_KEY]: closedTabs,
+			await _updateClosedTabs((tabs) => {
+				// A page that's already in the hive moves to the top instead of being listed twice.
+				const existing = tabs.find((t) => t.urlHash === urlHash);
+				id = existing?.id ?? id;
+
+				return [
+					{
+						id,
+						title: tab.title || existing?.title || 'Untitled',
+						url,
+						urlHash,
+						favIconUrl: icon ?? existing?.favIconUrl,
+						closedAt: Date.now(),
+						group,
+					},
+					...tabs.filter((t) => t !== existing),
+				];
 			});
-
-			console.log(`[Tab Automator] Saved closed tab to history: ${tab.title}`);
 		} catch (error) {
 			console.error('[Tab Automator] Error saving closed tab:', error);
+			return false;
+		}
+
+		await this.keepPicture(tab.id, url, id);
+		return true;
+	}
+
+	/** Moves the picture of an open tab to its entry in the hive. */
+	private async keepPicture(tabId: number, url: string, entryId: string): Promise<void> {
+		try {
+			const thumb = await _getThumb(_tabThumbKey(tabId));
+			// The tab may have gone to another page since the picture was taken.
+			if (thumb?.url === url) await _putThumb(_hiveThumbKey(entryId), thumb);
+			await _deleteThumbs([_tabThumbKey(tabId)]);
+		} catch (error) {
+			console.log('[Tab Automator] Could not keep the page picture:', error);
 		}
 	}
 
@@ -279,51 +298,32 @@ export class TabHiveService {
 	 * Manually send a tab to the hive
 	 */
 	async sendTabToHive(tab: chrome.tabs.Tab): Promise<void> {
-		if (!tab.id) return;
-
-		// Save tab to hive
-		await this.saveClosedTab(tab);
-
-		// Close the tab
-		try {
-			await chrome.tabs.remove(tab.id);
-			console.log(`[Tab Automator] Tab sent to hive: ${tab.title}`);
-		} catch (error) {
-			console.error('[Tab Automator] Error closing tab:', error);
+		if (isRestorable(tab.url)) {
+			const settings = (await _getStorageAsync())?.settings;
+			if (settings?.tab_hive_thumbnails !== false) await this.thumbnails.capture(tab);
 		}
+
+		await this.saveAndClose(tab);
 	}
 
 	/**
-	 * Restore a closed tab
+	 * Restore a closed tab, back into the group it was in
 	 */
 	async restoreClosedTab(closedTabId: string): Promise<void> {
 		try {
-			// Get closed tabs
-			const result = await chrome.storage.local.get(TabHiveService.CLOSED_TABS_STORAGE_KEY);
-			const closedTabs = result[TabHiveService.CLOSED_TABS_STORAGE_KEY] || [];
-
-			// Find the tab
-			const tabIndex = closedTabs.findIndex((t: any) => t.id === closedTabId);
-			if (tabIndex === -1) {
+			const closedTab = (await _loadClosedTabs()).find((t) => t.id === closedTabId);
+			if (!closedTab) {
 				console.error('[Tab Automator] Closed tab not found:', closedTabId);
 				return;
 			}
 
-			const closedTab = closedTabs[tabIndex];
+			const tab = await chrome.tabs.create({ url: closedTab.url, active: true });
+			await _removeClosedTab(closedTabId);
 
-			// Open the tab
-			await chrome.tabs.create({
-				url: closedTab.url,
-				active: true,
-			});
-
-			// Remove from closed tabs
-			closedTabs.splice(tabIndex, 1);
-			await chrome.storage.local.set({
-				[TabHiveService.CLOSED_TABS_STORAGE_KEY]: closedTabs,
-			});
-
-			console.log(`[Tab Automator] Restored tab: ${closedTab.title}`);
+			if (closedTab.group && tab.id) {
+				const config = await _getStorageAsync();
+				await this.tabGroups.returnTabToGroup(tab.id, closedTab.group, config?.groups ?? []);
+			}
 		} catch (error) {
 			console.error('[Tab Automator] Error restoring tab:', error);
 		}

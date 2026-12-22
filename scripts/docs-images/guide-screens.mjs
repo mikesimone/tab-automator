@@ -108,17 +108,22 @@ const config = {
 	},
 };
 const now = Date.now();
+const trip = { title: 'Denver trip', color: 'green' };
+const work = { title: 'Work', color: 'purple' };
 const closedTabs = [
-	['Tomato soup · Recipes', 'https://recipes.example.com/soup', 12],
-	['Flight prices to Denver', 'https://travel.example.com/flights/den', 45],
-	['Quarterly Reports · Acme', 'https://app.example.net/reports', 130],
-	['How to fold a fitted sheet', 'https://howto.example.com/fitted-sheet', 300],
-].map(([title, url, minutesAgo], i) => ({
+	['Tomato soup · Recipes', 'https://recipes.example.com/soup', 12, undefined, '#c2410c'],
+	['Flight prices to Denver', 'https://travel.example.com/flights/den', 45, trip, '#0369a1'],
+	['Hotels near Union Station', 'https://stay.example.com/denver', 50, trip, '#0f766e'],
+	['Quarterly Reports · Acme', 'https://app.example.net/reports', 130, work, '#6d28d9'],
+	['How to fold a fitted sheet', 'https://howto.example.com/sheet', 300, undefined, '#a16207'],
+].map(([title, url, minutesAgo, group, color], i) => ({
 	id: `c${i}`,
 	title,
 	url,
 	urlHash: `h${i}`,
 	closedAt: now - minutesAgo * 60000,
+	group,
+	color, // Only for drawing the sample picture below.
 }));
 
 const ctx = await chromium.launchPersistentContext(userDataDir, {
@@ -165,6 +170,38 @@ try {
 		},
 		[config, closedTabs]
 	);
+	// Stand-in page pictures for the closed tabs.
+	await sw.evaluate(async (closed) => {
+		const db = await new Promise((resolve, reject) => {
+			const request = indexedDB.open('tab_automator_thumbs', 1);
+			request.onupgradeneeded = () => request.result.createObjectStore('thumbs');
+			request.onsuccess = () => resolve(request.result);
+			request.onerror = () => reject(request.error);
+		});
+		for (const { id, url, title, color } of closed) {
+			const canvas = new OffscreenCanvas(400, 250);
+			const c = canvas.getContext('2d');
+			const box = (fill, ...rect) => {
+				c.fillStyle = fill;
+				c.fillRect(...rect);
+			};
+			box('#fff', 0, 0, 400, 250);
+			box(color, 0, 0, 400, 56);
+			c.fillStyle = '#fff';
+			c.font = 'bold 24px sans-serif';
+			c.fillText(title.split(' · ')[0], 16, 37);
+			box(`${color}55`, 16, 76, 150, 110);
+			for (let y = 0; y < 5; y++) box('#d4d4d8', 186, 80 + y * 23, y % 2 ? 150 : 195, 11);
+			for (let y = 0; y < 2; y++) box('#e4e4e7', 16, 206 + y * 20, 365, 10);
+			const image = await canvas.convertToBlob({ type: 'image/webp' });
+			await new Promise((resolve) => {
+				const transaction = db.transaction('thumbs', 'readwrite');
+				transaction.objectStore('thumbs').put({ url, image }, `hive:${id}`);
+				transaction.oncomplete = resolve;
+			});
+		}
+		db.close();
+	}, closedTabs);
 	await sleep(800);
 
 	// ---------- Side panel (what the toolbar button opens) ----------

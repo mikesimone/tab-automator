@@ -159,7 +159,10 @@ describe('TitleService', () => {
 		});
 
 		it('uses the element text once it exists', () => {
-			mockDocument.querySelector.mockReturnValue({ childNodes: [], textContent: '[Anton] Tab-automator-fix' });
+			mockDocument.querySelector.mockReturnValue({
+				childNodes: [],
+				textContent: '[Anton] Tab-automator-fix',
+			});
 			const result = service.processTitle(
 				'https://claude.ai/code/session_1',
 				'Claude Code',

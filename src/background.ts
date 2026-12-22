@@ -18,7 +18,8 @@ import {
 import { _applyPausedBadge, _isPaused, _setPaused, PAUSE_STORAGE_KEY } from './common/pause';
 import { TabRulesService } from './background/TabRulesService';
 import { TabGroupsService } from './background/TabGroupsService';
-import { TabHiveService } from './background/TabHiveService';
+import { AUTO_CLOSE_ALARM, TabHiveService } from './background/TabHiveService';
+import { ThumbnailService } from './background/ThumbnailService';
 import { WindowService } from './background/WindowService';
 import {
 	AUTO_REFRESH_MENU_PAUSE,
@@ -36,7 +37,8 @@ import { AutoRefreshService } from './background/AutoRefreshService';
 // Initialize services (Dependency Injection)
 const tabRulesService = new TabRulesService();
 const tabGroupsService = new TabGroupsService();
-const tabHiveService = new TabHiveService();
+const thumbnailService = new ThumbnailService();
+const tabHiveService = new TabHiveService(thumbnailService, tabGroupsService);
 const windowService = new WindowService();
 const contextMenuService = new ContextMenuService();
 const spotSearchService = new SpotSearchService();
@@ -182,15 +184,19 @@ chrome.tabs.onMoved.addListener(async (tabId) => {
  * Track tab activation for Tab Hive
  */
 chrome.tabs.onActivated.addListener((activeInfo) => {
-	tabHiveService.updateTabActivity(activeInfo.tabId);
+	void tabHiveService.updateTabActivity(activeInfo.tabId);
+	tabHiveService.pictureSoon(activeInfo.windowId);
 });
 
 /**
  * Track tab updates for Tab Hive
  */
-chrome.tabs.onUpdated.addListener((tabId, changeInfo) => {
+chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
 	if (changeInfo.status === 'loading' || changeInfo.url) {
-		tabHiveService.updateTabActivity(tabId);
+		void tabHiveService.updateTabActivity(tabId);
+	}
+	if (tab.active && (changeInfo.status === 'complete' || changeInfo.url)) {
+		tabHiveService.pictureSoon(tab.windowId);
 	}
 });
 
@@ -199,7 +205,7 @@ chrome.tabs.onUpdated.addListener((tabId, changeInfo) => {
  */
 chrome.tabs.onCreated.addListener((tab) => {
 	if (tab.id) {
-		tabHiveService.updateTabActivity(tab.id);
+		void tabHiveService.updateTabActivity(tab.id);
 	}
 });
 
@@ -207,7 +213,7 @@ chrome.tabs.onCreated.addListener((tab) => {
  * Clean up closed tabs from Tab Hive tracking
  */
 chrome.tabs.onRemoved.addListener((tabId) => {
-	tabHiveService.removeTab(tabId);
+	void tabHiveService.removeTab(tabId);
 	void autoRefreshService.onTabRemoved(tabId);
 });
 
@@ -403,37 +409,8 @@ chrome.storage.onChanged.addListener((changes, areaName) => {
 		void autoRefreshService.syncAllTabs().catch((error) => {
 			console.log('[Tab Automator] Error syncing auto-refresh alarms:', error);
 		});
-	}
-
-	// Check if tab_modifier settings changed
-	if (changes.tab_modifier) {
-		const oldSettings = changes.tab_modifier.oldValue?.settings;
-		const newSettings = changes.tab_modifier.newValue?.settings;
-
-		// Check if auto-close settings changed
-		if (oldSettings && newSettings) {
-			const wasEnabled = oldSettings.auto_close_enabled;
-			const isEnabled = newSettings.auto_close_enabled;
-			const oldTimeout = oldSettings.auto_close_timeout;
-			const newTimeout = newSettings.auto_close_timeout;
-
-			// If auto-close was just enabled
-			if (!wasEnabled && isEnabled) {
-				console.log('[Tab Automator] 🍯 Auto-close enabled via settings, initializing tracking...');
-				tabHiveService.initialize();
-			}
-			// If auto-close was just disabled
-			else if (wasEnabled && !isEnabled) {
-				tabHiveService.stopAutoCloseChecker();
-			}
-			// If timeout changed while enabled
-			else if (isEnabled && oldTimeout !== newTimeout) {
-				console.log(
-					`[Tab Automator] 🍯 Auto-close timeout changed from ${oldTimeout} to ${newTimeout} minutes`
-				);
-				// No need to restart, the next check will use the new timeout
-			}
-		}
+		// Auto-close may have been switched on or off.
+		void tabHiveService.initialize();
 	}
 
 	// A change to sync storage's chunk metadata means another device pushed
@@ -541,8 +518,7 @@ chrome.action.onClicked.addListener(async (tab) => {
  * can be suspended, which would stop setInterval timers
  */
 chrome.alarms.onAlarm.addListener(async (alarm) => {
-	if (alarm.name === 'tabee-auto-close-checker') {
-		console.log('[Tab Automator] 🍯 Alarm triggered, checking for inactive tabs...');
+	if (alarm.name === AUTO_CLOSE_ALARM) {
 		await tabHiveService.checkAndCloseInactiveTabs();
 	} else if (autoRefreshService.isAutoRefreshAlarm(alarm)) {
 		await autoRefreshService.handleAlarm(alarm);
@@ -555,8 +531,8 @@ chrome.alarms.onAlarm.addListener(async (alarm) => {
 // INITIALIZATION
 // =============================================================================
 
-// Initialize Tab Hive auto-close tracking when extension loads
-tabHiveService.initialize();
+// Runs every time the worker starts, so it must keep the idle times already recorded
+void tabHiveService.initialize();
 
 // Make sure tabs that should auto-refresh have an alarm (e.g. after a browser restart)
 void autoRefreshService.syncAllTabs().catch((error) => {

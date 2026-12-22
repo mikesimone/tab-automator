@@ -143,6 +143,9 @@ export const useRulesStore = defineStore('rules', {
 			if (settings.tab_hive_reject_list === undefined) {
 				settings.tab_hive_reject_list = [];
 			}
+			if (settings.tab_hive_thumbnails === undefined) {
+				settings.tab_hive_thumbnails = true;
+			}
 			// Add default value for debug mode if it doesn't exist
 			if (settings.debug_mode === undefined) {
 				settings.debug_mode = false;
